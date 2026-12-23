@@ -1,6 +1,6 @@
-# Brief : jeu de petites voitures (v0.5)
+# Brief : jeu de petites voitures (v0.6)
 
-Statut : **prototype de course 0.4 à tester** (voir `game/`).
+Statut : **prototype 0.5 (Wi-Fi local) à tester** (voir `game/`).
 ✅ = décidé par toi · 💡 = proposition à valider
 
 ## En une phrase
@@ -54,6 +54,11 @@ Citadine et muscle car redessinées pour s'éloigner des modèles réels.
 - 💡 Le joueur part dernier ; niveaux facile, normal, difficile ; léger effet d'élastique pour garder la course serrée
 - 💡 Mini-carte ; contacts entre voitures peu punitifs
 - 💡 Contre-la-montre conservé à part
+
+## Multijoueur
+- ✅ En local, téléphones sur le même Wi-Fi
+- 💡 2 à 4 joueurs, sans internet ni compte ; un téléphone crée la partie, les autres la voient s'afficher
+- 💡 Robots pour compléter la grille ; un robot reprend la voiture d'un joueur qui quitte
 
 ## Personnalisation 💡
 - Visuel : peinture, jantes, ailerons, stickers, fumée, traces de pneus

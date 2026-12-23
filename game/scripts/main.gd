@@ -1,11 +1,11 @@
 extends Node3D
-## Course en 3 tours contre 3 adversaires, ou contre-la-montre ; menu de réglages.
+## Course en 3 tours (robots ou amis en Wi-Fi), contre-la-montre, menu de réglages.
 
-enum { MENU, COUNT, RACE, PAUSE, FINISH }
+enum { MENU, COUNT, RACE, PAUSE, FINISH, LOBBY }
 const LAPS := 3
 const RIVALS := ["muscle", "buggy", "kart"]
 const LEVELS := ["FACILE", "NORMAL", "DIFFICILE"]
-const PACE := [0.86, 0.94, 1.01]      # vitesse des adversaires / vitesse du joueur
+const PACE := [0.86, 0.94, 0.965]      # vitesse des adversaires / vitesse du joueur
 const SAVE := "user://reglages.cfg"
 const DEFAULTS := {"vitesse": 20.0, "direction": 2.0, "glisse": 1.5, "zoom": 1.2, "suivre": true, "boutons": false,
 	"commandes_y": 0.7, "course_pouce": 100.0, "son": true, "niveau": 1}
@@ -20,12 +20,15 @@ var sfx: Sfx
 var cam: Camera3D
 var cars: Array[Car] = []         # cars[0] est le joueur
 var ais: Array[Ai] = []
+var field: Array[Car] = []        # voitures engagées dans la course
+var net: Net
 var solo := false                 # contre-la-montre
 var race_time := 0.0
 var rank := 1
 var count := 0.0
 var lap_time := 0.0
 var lap := 1
+var _net_tick := 0
 var _yaw := 0.0
 var _focus := Vector3.ZERO
 var _shake := 0.0
@@ -38,6 +41,18 @@ var _map: Minimap
 var _results: PanelContainer
 var _rows: Array[Label] = []
 var _title: Label
+var _again: Button
+var _wait: Label
+var _wifi: Button
+var _lobby: PanelContainer
+var _lobby_title: Label
+var _lobby_note: Label
+var _lobby_list: VBoxContainer
+var _lobby_create: Button
+var _lobby_start: Button
+var _lobby_robots: Button
+var _lobby_back: Button
+var _lobby_manual: HBoxContainer
 var _panel: PanelContainer
 var _resume: Button
 var _level: Button
@@ -64,6 +79,16 @@ func _ready() -> void:
 		ais.append(Ai.new(c, [1.4, -1.4, 0.0][i]))
 	sfx = Sfx.new()
 	add_child(sfx)
+	net = Net.new()
+	net.name = "Net"
+	add_child(net)
+	net.lobby_changed.connect(func(): _fill_lobby())
+	net.found_changed.connect(func(): _fill_lobby())
+	net.started.connect(_net_race)
+	net.taken_over.connect(_net_takeover)
+	net.closed.connect(func(why):
+		_lobby_note.text = why
+		_open_lobby(false))
 	car.boosted.connect(func(_l): sfx.shot("boost"); _buzz(45))
 	car.level_up.connect(func(l): sfx.shot("level%d" % l); _buzz(14))
 	car.bumped.connect(func(s): sfx.shot("bump"); _buzz(25); _shake = minf(s * 0.04, 0.4))
@@ -105,26 +130,129 @@ func _world() -> void:
 
 ## Grille de départ : le joueur part dernier, à lui de remonter.
 func _grid() -> void:
-	for i in cars.size():
-		var slot := 0 if solo else (3 if i == 0 else i - 1)
-		var c := cars[i]
-		c.visible = i == 0 or not solo
-		c.place(track.size() - 8 - slot * 6, 0.0 if solo else (2.0 if slot % 2 == 0 else -2.0))
+	var order: Array[Car] = [car]
+	if not solo:
+		order = [cars[1], cars[2], cars[3], car]
+	for i in 4:
+		cars[i].remote = false
+		cars[i].set_kind("citadine" if i == 0 else RIVALS[i - 1])
+		cars[i].set_label("toi" if i == 0 else Models.NAMES[cars[i].kind], false)
+	_apply_cfg()
+	_line_up(order)
+
+func _line_up(order: Array[Car]) -> void:
+	field = order
+	for c in cars:
+		c.visible = c in order
+	for slot in order.size():
+		var c := order[slot]
+		c.place(track.size() - 8 - slot * 6, 0.0 if order.size() == 1 else (2.0 if slot % 2 == 0 else -2.0))
 		c.progress = c.idx - track.size()
 		c.finish_time = -1.0
-	rank = 1 if solo else 4
+	rank = 1 + order.find(car)
 	lap = 1
 	lap_time = 0.0
 	race_time = 0.0
 	_snap_camera()
 
 func start_race(alone := false) -> void:
+	net.leave()
 	solo = alone
 	_grid()
+	_countdown()
+
+func _countdown() -> void:
 	pads.release_all()
 	count = 3.0
 	sfx.shot("beep")
 	_set_state(COUNT)
+
+# ---------------------------------------------------------------- Wi-Fi
+
+## Même course sur tous les téléphones : l'hôte envoie la grille et la vitesse.
+func _net_race(roster: Array, speed: float, _n: int) -> void:
+	solo = false
+	var me := multiplayer.get_unique_id()
+	var order: Array[Car] = []
+	var next := 1
+	for e in roster:
+		var c := car
+		if e.peer != me or e.robot:
+			c = cars[next]
+			next += 1
+		c.set_kind(e.kind)
+		c.remote = e.peer != me
+		c.set_label("toi" if c == car else str(e.name), c != car and not e.robot)
+		c.top_speed = speed
+		order.append(c)
+	net.cars_by_slot = order
+	_line_up(order)
+	_countdown()
+
+## Un joueur est parti : l'hôte confie sa voiture à un robot.
+func _net_takeover(slot: int) -> void:
+	var c := net.cars_by_slot[slot]
+	c.set_label(c.label + " (robot)", false)
+	c.remote = not net.hosting
+
+func _net_send() -> void:
+	var me := multiplayer.get_unique_id()
+	for slot in net.roster.size():
+		if net.roster[slot].peer == me:
+			net.send(slot, net.cars_by_slot[slot].pack())
+
+func _open_lobby(clear := true) -> void:
+	if clear:
+		_lobby_note.text = "Tous les téléphones doivent être sur le même Wi-Fi."
+	net.search(not net.active)
+	if state != MENU:
+		solo = false
+		_grid()
+	_set_state(LOBBY)
+	_fill_lobby()
+
+func _join(ip: String) -> void:
+	_lobby_note.text = "Connexion…"
+	if not net.join(ip.strip_edges()):
+		_lobby_note.text = "Adresse invalide"
+		net.search(true)
+	_fill_lobby()
+
+func _fill_lobby() -> void:
+	if _lobby == null:
+		return
+	for c in _lobby_list.get_children():
+		_lobby_list.remove_child(c)
+		c.queue_free()
+	_lobby_create.visible = not net.active
+	_lobby_manual.visible = not net.active
+	_lobby_start.visible = net.hosting
+	_lobby_robots.visible = net.hosting
+	_lobby_back.text = "Quitter la partie" if net.active else "Retour"
+	_again.visible = not net.active or net.hosting
+	_again.text = "Rejouer" if not net.active else "Relancer pour tout le monde"
+	if net.active:
+		_lobby_title.text = "Salon : %d / 4 joueurs" % net.players.size()
+		for id in net.players:
+			var l := _label(30, _lobby_list)
+			l.add_theme_constant_override("outline_size", 0)
+			l.text = "•  " + str(net.players[id]) + ("   (hôte)" if id == 1 else "") + ("   ← toi" if id == multiplayer.get_unique_id() else "")
+		if net.hosting:
+			var ips := Net.local_ips()
+			_lobby_note.text = "Adresse de cette partie : " + ips[0] if not ips.is_empty() else "Adresse introuvable : vérifie que le Wi-Fi est bien activé."
+		elif net.players.size() > 0:
+			_lobby_note.text = "Connecté ! L'hôte va lancer la course."
+	else:
+		_lobby_title.text = "Jouer en Wi-Fi"
+		if net.found.is_empty():
+			var l := _label(26, _lobby_list)
+			l.add_theme_constant_override("outline_size", 0)
+			l.text = "Recherche de parties…"
+		for ip in net.found:
+			var f: Dictionary = net.found[ip]
+			var b := _button("Rejoindre  %s   (%d/4)" % [f.name, f.players], Color("2f9e5b") if f.open else Color(0.3, 0.3, 0.38), _join.bind(ip))
+			b.disabled = not f.open
+			_lobby_list.add_child(b)
 
 func _set_state(s: int) -> void:
 	state = s
@@ -132,6 +260,12 @@ func _set_state(s: int) -> void:
 	var hud := s == COUNT or s == RACE
 	_panel.visible = menu
 	_results.visible = s == FINISH
+	_lobby.visible = s == LOBBY
+	_wifi.visible = s == MENU
+	_again.visible = not net.active or net.hosting
+	_again.text = "Rejouer" if not net.active else "Relancer pour tout le monde"
+	_wait.visible = net.active and not net.hosting
+	net.racing = net.active and (hud or s == PAUSE)
 	_resume.visible = s == PAUSE
 	for n: CanvasItem in [_pause, _time, _info, _map]:
 		n.visible = hud
@@ -143,11 +277,12 @@ func _set_state(s: int) -> void:
 
 func _physics_process(dt: float) -> void:
 	match state:
-		COUNT:
+		COUNT, PAUSE when state == COUNT or net.active and count > 0.0:
 			var before := ceili(count)
 			count -= dt
 			if count <= 0.0:
-				_set_state(RACE)
+				if state == COUNT:
+					_set_state(RACE)
 				sfx.shot("go")
 				_flash("GO !", 0.7)
 			else:
@@ -156,41 +291,58 @@ func _physics_process(dt: float) -> void:
 					sfx.shot("beep")
 		RACE, FINISH:
 			_race(dt)
+		PAUSE:
+			# à plusieurs, la course continue pour les autres
+			if net.active:
+				_race(dt)
 	sfx.drive(car.speed, car.drifting, bool(cfg.son) and (state == RACE or state == COUNT))
 
 func _race(dt: float) -> void:
 	race_time += dt
 	lap_time += dt
-	var n := 1 if solo else cars.size()
-	for i in n:
+	var lead := car.progress
+	if net.active:
+		for i in net.roster.size():
+			if not net.roster[i].robot:
+				lead = maxf(lead, net.cars_by_slot[i].progress)
+	for i in 4:
 		var c := cars[i]
-		if i == 0 and state == RACE:
+		if not c in field:
+			continue
+		if c.remote:
+			c.net_step(dt)
+			continue
+		if i == 0 and state != FINISH:
 			c.step(dt, pads.steer(), pads.drift())
 		else:
 			# un peu d'élastique : la course reste serrée devant comme derrière
 			if i > 0:
-				var gap := (car.progress - c.progress) * Track.STEP
+				var gap := (lead - c.progress) * Track.STEP
 				var spread: float = [0.0, 0.015, 0.0, -0.015][i]
 				c.top_speed = car.top_speed * (PACE[cfg.niveau] + spread + clampf(gap / 45.0, -1, 1) * 0.05)
-			ais[i].think(race_time, cars)
+			ais[i].think(race_time, field)
 			c.step(dt, ais[i].steer, ais[i].drift)
 		if c.wrong_time > 1.6:
 			c.place(c.idx)
-	for i in n:
-		for j in range(i + 1, n):
-			Car.collide(cars[i], cars[j])
-	for i in n:
-		if not solo and cars[i].finish_time < 0.0 and cars[i].progress >= LAPS * track.size():
-			cars[i].finish_time = race_time
-	rank = 1 + standings().find(car) if not solo else 1
-	if state == RACE:
-		_laps()
-	elif state == FINISH:
+	for i in field.size():
+		for j in range(i + 1, field.size()):
+			Car.collide(field[i], field[j])
+	for c in field:
+		if not solo and not c.remote and c.finish_time < 0.0 and c.progress >= LAPS * track.size():
+			c.finish_time = race_time
+	rank = 1 + standings().find(car)
+	if state == FINISH:
 		_fill_results()
+	else:
+		_laps()
+	if net.active:
+		_net_tick += 1
+		if _net_tick % 4 == 0:
+			_net_send()
 
 ## Voitures classées : d'abord celles arrivées, puis les plus avancées.
 func standings() -> Array[Car]:
-	var l := cars.duplicate()
+	var l := field.duplicate()
 	l.sort_custom(func(a: Car, b: Car):
 		if a.finish_time >= 0.0 and b.finish_time >= 0.0:
 			return a.finish_time < b.finish_time
@@ -224,11 +376,14 @@ static func place_name(r: int) -> String:
 	return "1er" if r == 1 else "%de" % r
 
 func _fill_results() -> void:
-	_title.text = ["VICTOIRE !", "2e, bien joué !", "3e, sur le podium", "4e, on remet ça ?"][rank - 1]
 	var l := standings()
-	for i in l.size():
+	_title.text = "VICTOIRE !" if rank == 1 else ("%s, on remet ça ?" if rank == l.size() else "%s, bien joué !") % place_name(rank)
+	for i in 4:
+		_rows[i].visible = i < l.size()
+		if i >= l.size():
+			continue
 		var c := l[i]
-		_rows[i].text = "%s    %s%s    %s" % [place_name(i + 1), Models.NAMES[c.kind], "  (toi)" if c == car else "",
+		_rows[i].text = "%s    %s%s    %s" % [place_name(i + 1), Models.NAMES[c.kind] if c == car else c.label, "  (toi)" if c == car else "",
 			fmt(c.finish_time) if c.finish_time >= 0.0 else "en course…"]
 		_rows[i].add_theme_color_override("font_color", Color("ffb066") if c == car else Color.WHITE)
 
@@ -243,6 +398,12 @@ func _flash(t: String, sec: float) -> void:
 
 # ---------------------------------------------------------------- caméra
 
+func _to_menu() -> void:
+	net.leave()
+	solo = false
+	_grid()
+	_set_state(MENU)
+
 func _snap_camera() -> void:
 	_focus = Vector3(car.pos.x, 0, car.pos.y)
 	_yaw = car.vel_angle + PI if cfg.suivre else 0.0
@@ -251,7 +412,7 @@ func _process(dt: float) -> void:
 	var p := car.get_global_transform_interpolated().origin
 	p.y = 0
 	# à l'arrêt en pause, la caméra se recentre au lieu d'anticiper
-	var v := Car.dir(car.vel_angle) * (0.0 if state == PAUSE else car.speed)
+	var v := Car.dir(car.vel_angle) * (0.0 if state == PAUSE and not net.active else car.speed)
 	var want := p + Vector3(v.x, 0, v.y) * 0.22
 	_focus = _focus.lerp(want, 1.0 - exp(-7.0 * dt))
 	_yaw = lerp_angle(_yaw, car.vel_angle + PI if cfg.suivre else 0.0, 1.0 - exp(-3.5 * dt))
@@ -262,7 +423,7 @@ func _process(dt: float) -> void:
 	cam.fov = lerpf(cam.fov, 42.0 if car.boost > 0.0 else 38.0, 1.0 - exp(-6.0 * dt))
 	_time.text = fmt(lap_time)
 	_info.text = "Tour %s    Record %s" % [str(lap) if solo else "%d/%d" % [lap, LAPS], fmt(best) if best > 0.0 else "--"]
-	_rank.text = "%s / %d" % [place_name(rank), cars.size()]
+	_rank.text = "%s / %d" % [place_name(rank), field.size()]
 
 # ---------------------------------------------------------------- interface
 
@@ -343,8 +504,62 @@ func _ui() -> void:
 		var l := _label(32, rv)
 		l.add_theme_constant_override("outline_size", 0)
 		_rows.append(l)
-	rv.add_child(_button("Rejouer", Color("f57c1f"), start_race.bind(false)))
-	rv.add_child(_button("Menu", Color(0.3, 0.3, 0.38), func(): _grid(); _set_state(MENU)))
+	_again = _button("Rejouer", Color("f57c1f"), func():
+		if net.active: net.start(cfg.vitesse)
+		else: start_race(false))
+	rv.add_child(_again)
+	_wait = _label(26, rv)
+	_wait.add_theme_constant_override("outline_size", 0)
+	_wait.text = "L'hôte peut relancer une course."
+	_wait.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	rv.add_child(_button("Menu", Color(0.3, 0.3, 0.38), _to_menu))
+
+	_lobby = PanelContainer.new()
+	_lobby.add_theme_stylebox_override("panel", _style(Color(0.12, 0.11, 0.17, 0.95), 30))
+	ui.add_child(_lobby)
+	_lobby.set_anchors_and_offsets_preset(Control.PRESET_CENTER)
+	_lobby.grow_horizontal = Control.GROW_DIRECTION_BOTH
+	_lobby.grow_vertical = Control.GROW_DIRECTION_BOTH
+	var lv := VBoxContainer.new()
+	lv.add_theme_constant_override("separation", 12)
+	lv.custom_minimum_size.x = 760
+	_lobby.add_child(lv)
+	_lobby_title = _label(44, lv)
+	_lobby_note = _label(24, lv)
+	_lobby_note.add_theme_constant_override("outline_size", 0)
+	_lobby_note.add_theme_color_override("font_color", Color("ffd35a"))
+	_lobby_note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_lobby_note.text = " "
+	_lobby_list = VBoxContainer.new()
+	_lobby_list.add_theme_constant_override("separation", 8)
+	lv.add_child(_lobby_list)
+	_lobby_create = _button("Créer une partie", Color("f57c1f"), func():
+		if not net.host():
+			_lobby_note.text = "Impossible de créer la partie"
+			net.search(true))
+	lv.add_child(_lobby_create)
+	_lobby_start = _button("Lancer la course", Color("2f9e5b"), func(): net.start(cfg.vitesse))
+	lv.add_child(_lobby_start)
+	_lobby_robots = _button("Compléter avec des robots  :  OUI", Color("2f7d56"), func():
+		net.robots = not net.robots
+		_lobby_robots.text = "Compléter avec des robots  :  " + ("OUI" if net.robots else "NON"))
+	lv.add_child(_lobby_robots)
+	_lobby_manual = HBoxContainer.new()
+	_lobby_manual.add_theme_constant_override("separation", 12)
+	var edit := LineEdit.new()
+	edit.placeholder_text = "Pas trouvée ? Adresse affichée chez l'hôte"
+	edit.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	edit.add_theme_font_size_override("font_size", 24)
+	edit.virtual_keyboard_type = LineEdit.KEYBOARD_TYPE_NUMBER_DECIMAL
+	_lobby_manual.add_child(edit)
+	_lobby_manual.add_child(_button("Rejoindre", Color("2f7fb8"), func(): _join(edit.text)))
+	lv.add_child(_lobby_manual)
+	_lobby_back = _button("Retour", Color(0.3, 0.3, 0.38), func():
+		if net.active:
+			net.leave()
+			_open_lobby()
+		else: _to_menu())
+	lv.add_child(_lobby_back)
 
 	_panel = PanelContainer.new()
 	_panel.add_theme_stylebox_override("panel", _style(Color(0.12, 0.11, 0.17, 0.93), 30))
@@ -369,6 +584,8 @@ func _ui() -> void:
 	_resume = _button("Reprendre", Color("2f9e5b"), func(): _set_state(RACE if count <= 0.0 else COUNT))
 	left.add_child(_resume)
 	left.add_child(_button("Course : 3 tours, 3 adversaires", Color("f57c1f"), start_race.bind(false)))
+	_wifi = _button("Jouer en Wi-Fi", Color("2f9e5b"), func(): _open_lobby())
+	left.add_child(_wifi)
 	left.add_child(_button("Contre-la-montre", Color("2f7fb8"), start_race.bind(true)))
 
 	var right := VBoxContainer.new()
@@ -455,7 +672,8 @@ func _check(p: Node, key: String, title: String) -> void:
 	_sliders[key] = c
 
 func _apply_cfg() -> void:
-	car.top_speed = cfg.vitesse
+	if not net.active:
+		car.top_speed = cfg.vitesse
 	car.turn_rate = cfg.direction
 	car.slide = cfg.glisse
 	for i in range(1, cars.size()):
@@ -485,9 +703,8 @@ func _notification(what: int) -> void:
 	if what == NOTIFICATION_WM_GO_BACK_REQUEST:
 		if state == RACE or state == COUNT:
 			_set_state(PAUSE)
-		elif state == FINISH:
-			_grid()
-			_set_state(MENU)
+		elif state == FINISH or state == LOBBY:
+			_to_menu()
 		else:
 			get_tree().quit()
 	elif what == NOTIFICATION_APPLICATION_PAUSED and (state == RACE or state == COUNT):

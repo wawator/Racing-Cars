@@ -165,15 +165,33 @@ func _spoon(p: Vector3, yaw: float) -> void:
 	_add(SphereMesh.new(), w, Vector3(0, 0.1, -4.6), Vector3.ZERO, Vector3(3.2, 1.0, 4.4), n)
 
 func _flour(c: Vector2, r: float) -> void:
-	var rng := RandomNumberGenerator.new()
-	rng.seed = int(c.x * 100 + r)
-	var m := StandardMaterial3D.new()
-	m.diffuse_mode = BaseMaterial3D.DIFFUSE_LAMBERT
-	m.albedo_color = Color(1, 0.98, 0.94, 0.5)
-	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	m.roughness = 1.0
-	for i in 16:
-		var a := rng.randf() * TAU
-		var d := sqrt(rng.randf()) * r * 0.75
-		var s := rng.randf_range(0.9, 2.3)
-		_add(_cyl(s, s, 0.004, 18), m, Vector3(c.x + cos(a) * d, 0.082 + i * 0.0008, c.y + sin(a) * d), Vector3.ZERO, Vector3(1, 1, rng.randf_range(0.6, 1.0)))
+	# farine saupoudrée : une nappe aux bords grignotés, avec des grains épars
+	var sh := Shader.new()
+	sh.code = """
+shader_type spatial;
+render_mode diffuse_lambert, specular_disabled;
+uniform float seed;
+float h(vec2 p){ return fract(sin(dot(p, vec2(12.99, 78.23))) * 43758.5); }
+float n(vec2 p){
+	vec2 i = floor(p), f = fract(p);
+	f = f * f * (3.0 - 2.0 * f);
+	return mix(mix(h(i), h(i + vec2(1, 0)), f.x), mix(h(i + vec2(0, 1)), h(i + vec2(1, 1)), f.x), f.y);
+}
+void fragment(){
+	vec2 p = UV * 2.0 - 1.0;
+	vec2 q = p * 4.0 + seed;
+	float v = n(q) * 0.5 + n(q * 2.3) * 0.3 + n(q * 6.0) * 0.2;
+	float d = 1.0 - length(p);
+	float a = smoothstep(0.12, 0.62, d + (v - 0.5) * 0.9);
+	float grain = step(0.86, h(floor(p * 90.0))) * smoothstep(0.02, 0.3, d);
+	ALBEDO = vec3(1.0, 0.98, 0.94) * (0.86 + 0.16 * v);
+	ROUGHNESS = 1.0;
+	ALPHA = clamp(a * (0.55 + 0.45 * v) + grain * 0.5, 0.0, 0.92) * smoothstep(0.0, 0.06, d);
+}
+"""
+	var m := ShaderMaterial.new()
+	m.shader = sh
+	m.set_shader_parameter("seed", c.x)
+	var q := PlaneMesh.new()
+	q.size = Vector2.ONE * r * 2.6
+	_add(q, m, Vector3(c.x, 0.085, c.y))

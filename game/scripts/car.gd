@@ -14,6 +14,8 @@ const MAX_SLIP := 1.05                        # 60°
 const BOOST_TIMES := [0.0, 0.5, 1.0, 1.7]
 const COLORS := [Color(0.95, 0.95, 0.95, 0.55), Color(1, 1, 1, 0.8), Color(0.25, 0.6, 1.0, 0.85), Color(1.0, 0.5, 0.12, 0.9)]
 
+const SPARKS := [Color.WHITE, Color(1.0, 0.95, 0.75), Color(0.3, 0.65, 1.0), Color(1.0, 0.5, 0.12)]
+
 # réglages modifiables depuis le menu
 var top_speed := 18.0
 var turn_rate := 1.9
@@ -23,6 +25,11 @@ var kind := "citadine"
 var track: Track
 var progress := 0.0        # avancée totale, en pas de circuit (tours compris)
 var finish_time := -1.0
+var remote := false         # conduite par un autre téléphone
+var label := ""
+
+const STATE_SIZE := 11
+var _net_pos := Vector2.INF
 var pos := Vector2.ZERO
 var heading := 0.0
 var vel_angle := 0.0
@@ -38,6 +45,8 @@ var lateral := 0.0
 var wrong_time := 0.0
 
 var _body: Node3D
+var _tag: Label3D
+var _sparks: Array[CPUParticles3D] = []
 var _wheels: Array[Node3D] = []
 var _smoke: Array[CPUParticles3D] = []
 var _flames: Array[CPUParticles3D] = []
@@ -62,6 +71,7 @@ func place(i: int, lat := 0.0) -> void:
 	steer = 0.0
 	boost = 0.0
 	wrong_time = 0.0
+	_net_pos = Vector2.INF
 	_end_drift()
 	_apply(0.0)
 	reset_physics_interpolation()
@@ -137,6 +147,40 @@ func step(dt: float, steer_in: float, drift_in: bool) -> void:
 	_walls(dt)
 	_apply(dt)
 
+func pack() -> PackedFloat32Array:
+	return PackedFloat32Array([pos.x, pos.y, heading, vel_angle, speed, steer, 1.0 if drifting else 0.0,
+		level, boost, progress, finish_time])
+
+func receive(s: PackedFloat32Array) -> void:
+	if not remote:
+		return
+	var first := _net_pos == Vector2.INF
+	_net_pos = Vector2(clampf(s[0], -80, 80), clampf(s[1], -60, 60))
+	if first or pos.distance_to(_net_pos) > 7.0:
+		pos = _net_pos
+	heading = lerp_angle(heading, s[2], 0.6)
+	vel_angle = lerp_angle(vel_angle, s[3], 0.8)
+	speed = clampf(s[4], 0, 60)
+	steer = clampf(s[5], -1, 1)
+	drifting = s[6] > 0.5
+	level = clampi(int(s[7]), 0, 3)
+	boost = s[8]
+	progress = s[9]
+	finish_time = s[10]
+
+## Voiture d'un autre téléphone : on prolonge sa trajectoire entre deux messages
+## et on rattrape l'écart en douceur.
+func net_step(dt: float) -> void:
+	if _net_pos != Vector2.INF:
+		var v := dir(vel_angle) * speed * dt
+		_net_pos += v
+		pos += v
+		pos = pos.lerp(_net_pos, 1.0 - exp(-12.0 * dt))
+	boost = maxf(boost - dt, 0.0)
+	idx = track.nearest(pos, idx, 60)
+	lateral = (pos - track.pts[idx]).dot(track.normal(idx))
+	_apply(dt)
+
 func _walls(dt: float) -> void:
 	var n := track.normal(idx)
 	lateral = (pos - track.pts[idx]).dot(n)
@@ -174,16 +218,20 @@ static func collide(a: Car, b: Car) -> void:
 		return
 	var n := d / l
 	var push := (RADIUS * 2.0 - l) * 0.5
-	a.pos -= n * push
-	b.pos += n * push
+	if not a.remote:
+		a.pos -= n * push
+	if not b.remote:
+		b.pos += n * push
 	var va := dir(a.vel_angle) * a.speed
 	var vb := dir(b.vel_angle) * b.speed
 	var rel := (va - vb).dot(n)
 	if rel <= 0.0:
 		return
 	var j := n * rel * 0.6
-	a._set_velocity(va - j)
-	b._set_velocity(vb + j)
+	if not a.remote:
+		a._set_velocity(va - j)
+	if not b.remote:
+		b._set_velocity(vb + j)
 	if rel > 2.0:
 		a.bumped.emit(rel)
 		b.bumped.emit(rel)
@@ -214,7 +262,11 @@ func _apply(dt: float) -> void:
 	var smoking := drifting or (absf(slip()) > 0.33 and speed > 8.0)
 	for p in _smoke:
 		p.emitting = smoking
-		p.color = COLORS[level]
+		# à peine teintée : la fumée reste de la fumée
+		p.color = Color.WHITE.lerp(Color(COLORS[level], 1.0), 0.0 if level < 2 else 0.28)
+	for p in _sparks:
+		p.emitting = drifting and level > 0
+		p.color = SPARKS[level]
 	for p in _flames:
 		p.emitting = boost > 0.0
 	if smoking and (_skid_last == Vector2.INF or pos.distance_to(_skid_last) > 0.4):
@@ -226,7 +278,35 @@ func _apply(dt: float) -> void:
 			_skid.set_instance_transform(_skid_i, t)
 			_skid_i = (_skid_i + 1) % _skid.instance_count
 
+func set_kind(k: String) -> void:
+	if k == kind:
+		return
+	kind = k
+	_body.free()
+	for w in _wheels:
+		w.free()
+	_wheels.clear()
+	_build()
+
 func _ready() -> void:
+	_build()
+	_effects()
+	_make_skid()
+	_tag = Label3D.new()
+	_tag.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+	_tag.no_depth_test = true
+	_tag.font_size = 64
+	_tag.outline_size = 20
+	_tag.pixel_size = 0.012
+	_tag.position.y = 2.6
+	add_child(_tag)
+	_apply(0.0)
+
+func set_label(t: String, shown: bool) -> void:
+	label = t
+	_tag.text = t if shown else ""
+
+func _build() -> void:
 	_body = Node3D.new()
 	add_child(_body)
 	var dark := Models.mat(Color("23252c"), 0.8)
@@ -243,58 +323,125 @@ func _ready() -> void:
 		Models.part(hub, Models.cyl(), rim, Vector3.ZERO, Vector3(d * 0.6, w[2] * 1.06, d * 0.6), Vector3(0, 0, PI / 2))
 		Models.part(hub, Models.rounded(), dark, Vector3.ZERO, Vector3(w[2] * 1.12, d * 0.13, d * 0.42))
 		_wheels.append(piv)
-	for s: float in [-1.0, 1.0]:
-		_smoke.append(_particles(Vector3(s * 0.65, 0.25, -0.9), 26, 0.75, 1.7, 0.9, 0.6))
-		var f := _particles(Vector3(s * 0.35, 0.4, -1.15), 22, 0.22, 0.8, 5.0, 0.15)
-		f.color = Color(1.0, 0.55, 0.12, 0.95)
-		_flames.append(f)
-	_make_skid()
-	_apply(0.0)
 
-func _particles(p: Vector3, n: int, life: float, size: float, v: float, spread_y: float) -> CPUParticles3D:
+# ---------------------------------------------------------------- fumée
+
+static var _puff_tex: ImageTexture
+static var _dot_tex: GradientTexture2D
+
+## Bouffée aux bords irréguliers : un dégradé rond grignoté par du bruit.
+static func _puff() -> ImageTexture:
+	if _puff_tex == null:
+		var n := FastNoiseLite.new()
+		n.seed = 4
+		n.frequency = 0.022
+		n.fractal_octaves = 4
+		var sz := 128
+		var im := Image.create_empty(sz, sz, false, Image.FORMAT_RGBA8)
+		for y in sz:
+			for x in sz:
+				var p := Vector2(x + 0.5, y + 0.5) / sz * 2.0 - Vector2.ONE
+				var d := p.length()
+				var v := n.get_noise_2d(x, y)
+				var a := clampf(1.0 - d * (1.05 - v * 0.75), 0, 1)
+				a = smoothstep(0.0, 0.75, a) * clampf(0.72 + v * 0.9, 0.0, 1.0) * smoothstep(1.0, 0.75, d)
+				# volume : le haut prend la lumière, le bas reste gris
+				var g := clampf(0.86 - p.y * 0.14 + v * 0.22, 0.55, 1.0)
+				im.set_pixel(x, y, Color(g, g, g * 1.01, a))
+		im.generate_mipmaps()
+		_puff_tex = ImageTexture.create_from_image(im)
+	return _puff_tex
+
+static func _dot() -> GradientTexture2D:
+	if _dot_tex == null:
+		_dot_tex = GradientTexture2D.new()
+		_dot_tex.fill = GradientTexture2D.FILL_RADIAL
+		_dot_tex.fill_from = Vector2(0.5, 0.5)
+		_dot_tex.fill_to = Vector2(0.5, 0.02)
+		var g := Gradient.new()
+		g.offsets = PackedFloat32Array([0.0, 0.3, 1.0])
+		g.colors = PackedColorArray([Color.WHITE, Color(1, 1, 1, 0.6), Color(1, 1, 1, 0)])
+		_dot_tex.gradient = g
+	return _dot_tex
+
+func _emitter(p: Vector3, n: int, life: float, size: float, tex: Texture2D, glow: bool) -> CPUParticles3D:
 	var c := CPUParticles3D.new()
 	c.position = p
 	c.amount = n
 	c.lifetime = life
 	c.emitting = false
-	c.direction = Vector3(0, spread_y, -1)
-	c.spread = 18.0
-	c.initial_velocity_min = v * 0.6
-	c.initial_velocity_max = v
-	c.gravity = Vector3(0, 1.2, 0)
-	c.scale_amount_min = 0.7
-	c.scale_amount_max = 1.2
-	var cu := Curve.new()
-	cu.add_point(Vector2(0, 0.35))
-	cu.add_point(Vector2(0.5, 1.0))
-	cu.add_point(Vector2(1, 0.75))
-	c.scale_amount_curve = cu
-	var g := Gradient.new()
-	g.set_color(0, Color(1, 1, 1, 1))
-	g.set_color(1, Color(1, 1, 1, 0))
-	c.color_ramp = g
+	c.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	var q := QuadMesh.new()
 	q.size = Vector2.ONE * size
 	var m := StandardMaterial3D.new()
-	m.diffuse_mode = BaseMaterial3D.DIFFUSE_LAMBERT
 	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	m.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES
+	m.billboard_keep_scale = true
 	m.vertex_color_use_as_albedo = true
-	var tx := GradientTexture2D.new()
-	tx.fill = GradientTexture2D.FILL_RADIAL
-	tx.fill_from = Vector2(0.5, 0.5)
-	tx.fill_to = Vector2(0.5, 0.02)
-	var tg := Gradient.new()
-	tg.offsets = PackedFloat32Array([0.0, 0.45, 1.0])
-	tg.colors = PackedColorArray([Color.WHITE, Color(1, 1, 1, 0.7), Color(1, 1, 1, 0)])
-	tx.gradient = tg
-	m.albedo_texture = tx
+	m.albedo_texture = tex
+	if glow:
+		m.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
 	q.material = m
 	c.mesh = q
-	c.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(c)
 	return c
+
+static func _curve(a: Array) -> Curve:
+	var c := Curve.new()
+	c.max_value = 4.0
+	for p: Vector2 in a:
+		c.add_point(p)
+	return c
+
+static func _ramp(o: Array, cols: Array) -> Gradient:
+	var g := Gradient.new()
+	g.offsets = PackedFloat32Array(o)
+	g.colors = PackedColorArray(cols)
+	return g
+
+func _effects() -> void:
+	for s: float in [-1.0, 1.0]:
+		# fumée : part petite et dense sous le pneu, gonfle, tournoie, se dissipe
+		var f := _emitter(Vector3(s * 0.7, 0.28, -0.85), 44, 1.25, 1.0, _puff(), false)
+		f.direction = Vector3(0, 0.35, -1)
+		f.spread = 28.0
+		f.initial_velocity_min = 0.6
+		f.initial_velocity_max = 2.2
+		f.damping_min = 1.2
+		f.damping_max = 2.4
+		f.gravity = Vector3(0.5, 1.1, -0.3)
+		f.angle_min = -180.0
+		f.angle_max = 180.0
+		f.angular_velocity_min = -50.0
+		f.angular_velocity_max = 50.0
+		f.scale_amount_min = 0.75
+		f.scale_amount_max = 1.35
+		f.scale_amount_curve = _curve([Vector2(0, 0.5), Vector2(0.25, 1.5), Vector2(1, 3.1)])
+		f.color_ramp = _ramp([0.0, 0.08, 0.35, 1.0], [Color(1, 1, 1, 0), Color(1, 1, 1, 0.5), Color(1, 1, 1, 0.24), Color(1, 1, 1, 0)])
+		_smoke.append(f)
+		# étincelles : ce sont elles qui portent la couleur du palier
+		var k := _emitter(Vector3(s * 0.7, 0.12, -0.95), 16, 0.32, 0.34, _dot(), true)
+		k.direction = Vector3(s * 0.4, 0.7, -1)
+		k.spread = 32.0
+		k.initial_velocity_min = 3.0
+		k.initial_velocity_max = 7.0
+		k.gravity = Vector3(0, -14, 0)
+		k.scale_amount_min = 0.5
+		k.scale_amount_max = 1.2
+		k.color_ramp = _ramp([0.0, 0.5, 1.0], [Color.WHITE, Color(1, 1, 1, 0.9), Color(1, 1, 1, 0)])
+		_sparks.append(k)
+		# flamme du turbo : bleue à la sortie, puis orange
+		var t := _emitter(Vector3(s * 0.35, 0.42, -1.2), 26, 0.2, 0.62, _dot(), true)
+		t.local_coords = true
+		t.direction = Vector3(0, 0.05, -1)
+		t.spread = 5.0
+		t.initial_velocity_min = 5.0
+		t.initial_velocity_max = 8.5
+		t.gravity = Vector3.ZERO
+		t.scale_amount_curve = _curve([Vector2(0, 0.9), Vector2(0.3, 1.0), Vector2(1, 0.15)])
+		t.color_ramp = _ramp([0.0, 0.2, 0.55, 1.0], [Color(0.45, 0.7, 1.0, 0.9), Color(1.0, 0.75, 0.35, 0.9), Color(1.0, 0.4, 0.08, 0.7), Color(0.8, 0.1, 0.0, 0)])
+		_flames.append(t)
 
 func _make_skid() -> void:
 	var q := PlaneMesh.new()
