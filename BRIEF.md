@@ -1,6 +1,6 @@
-# Brief : jeu de petites voitures (v0.3)
+# Brief : jeu de petites voitures (v0.4)
 
-Statut : **en préparation, aucun développement lancé.**
+Statut : **prototype de conduite 0.1 à tester** (voir `game/`).
 ✅ = décidé par toi · 💡 = proposition à valider
 
 ## En une phrase
@@ -12,7 +12,8 @@ Des courses nerveuses de voitures miniatures, vues d'en haut, dans des décors d
 - ✅ Petites voitures personnalisables, drift stylé, prise en main simple selon les modèles
 - ✅ Inspiration principale : Mini Motor Racing
 - ✅ Style visuel : **cartoon coloré** ([image de référence](concept/styles/2-cartoon.jpg))
-- ✅ Un petit pilote casqué, personnalisable lui aussi (visible dans le kart et le buggy ; 💡 vitres teintées pour les autres)
+- ✅ Téléphone de test : Pixel 9 Pro XL
+- ✅ Un petit pilote casqué à visière noire, personnalisable lui aussi (visible dans le kart et le buggy ; 💡 vitres teintées pour les autres)
 - 💡 Caméra plus haute, comme sur [l'essai low-poly](concept/styles/3-low-poly.jpg), et décor allégé pour rester lisible sur téléphone
 - 💡 Voitures au dessin original, sans ressemblance avec de vrais modèles
 
@@ -67,7 +68,7 @@ Citadine et muscle car redessinées pour s'éloigner des modèles réels.
 6. **[Saut](concept/storyboard/6-saut.jpg)** : le grille-pain éjecte la voiture, ralenti bref
 7. **[Arrivée](concept/storyboard/7-arrivee.jpg)** : podium sur des boîtes de conserve, pièces gagnées, retour au garage
 
-Détails à ne pas reprendre dans le jeu : chiffres faux sur le minuteur (3), muscle car à contresens (5), fils bizarres dans le grille-pain (6). Visage du pilote visible en 6, visière opaque ailleurs : à choisir.
+Détails à ne pas reprendre dans le jeu : chiffres faux sur le minuteur (3), muscle car à contresens (5), fils bizarres dans le grille-pain (6). Le pilote garde toujours sa visière noire (la scène 6 montre un visage : à ignorer).
 
 ## Premier prototype 💡
 1 voiture, 1 circuit de cuisine, commandes tactiles, drift et turbo, chrono. Ni adversaires, ni garage.
@@ -76,6 +77,5 @@ But : vérifier que conduire est amusant avant de produire le reste.
 ## À trancher
 - Premier décor (proposé : cuisine)
 - Projet perso ou publication Play Store
-- Modèle de téléphone pour les tests
 - Multijoueur : à écarter de la première version ?
 - Nom du jeu
