@@ -64,7 +64,7 @@ Point à soigner : des critiques reprochent au jeu une physique et des adversair
 But : vérifier que conduire est amusant avant de produire le reste.
 
 ## À trancher
-- Style visuel : jouet réaliste, cartoon ou low-poly
+- Style visuel : 3 pistes comparées dans `concept/styles/` ([jouet réaliste](concept/styles/1-jouet-realiste.jpg), [cartoon](concept/styles/2-cartoon.jpg), [low-poly](concept/styles/3-low-poly.jpg))
 - Premier décor (proposé : cuisine)
 - Projet perso ou publication Play Store
 - Modèle de téléphone pour les tests
