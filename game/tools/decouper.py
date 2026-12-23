@@ -7,7 +7,13 @@ from PIL import Image, ImageDraw
 from scipy import ndimage as nd
 from collections import defaultdict
 
-CARS = {'citadine': dict(length=2.5, wheels=[(-0.45, -0.441), (0.474, -0.441)], cut=0.252, inner=0.375, rack=True, erase=[(0.86, -0.20, 0, 0.12, 0.11, 0.14)])}
+# roues : (x, y du centre, rayon de découpe, début de la roue depuis l'axe de la voiture), avant puis arrière
+CARS = {
+    'citadine': dict(length=2.5, wheels=[(-0.45, -0.441, 0.252, 0.375), (0.474, -0.441, 0.252, 0.375)], rack=True, erase=[(0.86, -0.20, 0, 0.12, 0.11, 0.14)]),
+    'buggy': dict(length=2.6, wheels=[(-0.573, -0.310, 0.314, 0.415), (0.5685, -0.310, 0.319, 0.43)]),
+    'muscle': dict(length=2.8, wheels=[(-0.41, -0.249, 0.2055, 0.30), (0.5345, -0.171, 0.287, 0.295)], rear=True),
+    'kart': dict(length=2.6, wheels=[(-0.4255, -0.203, 0.222, 0.36), (0.518, -0.189, 0.235, 0.33)]),
+}
 name = sys.argv[1]; C = CARS[name]
 here = os.path.dirname(os.path.abspath(__file__)); out = f'{here}/../assets/cars/{name}'
 g = list(trimesh.load(f'{here}/../modeles/{name}.glb').geometry.values())[0]
@@ -24,17 +30,35 @@ for box in C.get('erase', []):
     d = np.asarray(pic) > 0; bad = nd.binary_dilation((img.max(2) < 175) | (img.max(2).astype(int) - img.min(2) < 110), iterations=4) & nd.binary_dilation(d, iterations=2)
     img[bad] = np.median(img[d & ~bad], 0)
     print('retouche', m.sum(), 'faces', bad.sum(), 'pixels')
+# --- arrière de la muscle car, brouillé par la génération : redessiné d'après la fiche
+if C.get('rear'):
+    fn = np.cross(V[F[:, 1]] - V[F[:, 0]], V[F[:, 2]] - V[F[:, 0]]); fn /= np.maximum(np.linalg.norm(fn, axis=1, keepdims=True), 1e-9)
+    for t in F[(fn[:, 0] > 0.3) & (cen[:, 0] > 0.72) & (cen[:, 1] > -0.1) & (np.abs(cen[:, 2]) < 0.47)]:
+        q = np.c_[UV[t][:, 0], 1 - UV[t][:, 1]] * T; lo = np.floor(q.min(0) - 2).astype(int).clip(0); hi = np.ceil(q.max(0) + 2).astype(int).clip(None, T - 1)
+        X, Y = np.meshgrid(np.arange(lo[0], hi[0] + 1), np.arange(lo[1], hi[1] + 1)); D = np.array([q[1] - q[0], q[2] - q[0]]).T
+        if abs(np.linalg.det(D)) < 1e-9: continue
+        ab = np.linalg.solve(D, np.stack([X.ravel() + .5 - q[0, 0], Y.ravel() + .5 - q[0, 1]])).T; bc = np.c_[1 - ab.sum(1), ab]
+        size = np.sqrt(abs(np.linalg.det(D))); ok = (bc > -1.5 / max(size, 1)).all(1)
+        p = bc[ok] @ V[t]; z, y = np.abs(p[:, 2]), p[:, 1]
+        c = np.tile([88., 28, 128], (len(p), 1))                                 # violet
+        c[(z > 0.033) & (z < 0.148)] = 243                                       # bandes blanches
+        c[(y > 0.150) & (y < 0.262) & (z < 0.262)] = 22                          # panneau noir
+        lamp = (y > 0.146) & (y < 0.264) & (z > 0.272) & (z < 0.392)
+        c[lamp] = [214, 36, 22]; c[lamp & (np.abs(y - 0.205) < 0.034) & (np.abs(z - 0.332) < 0.038)] = [255, 150, 70]
+        chrome = (y > -0.042) & (y < 0.117); c[chrome] = 196; c[chrome & (np.abs(y - 0.035) < 0.012) & (z < 0.34)] = 120
+        c[(y > -0.01) & (y < 0.08) & (z < 0.085)] = 240                          # plaque
+        img[Y.ravel()[ok], X.ravel()[ok]] = c
 col = px(UV[F].mean(1)); sat = (col.max(1) - col.min(1)) / np.maximum(col.max(1), 1)
 
 # --- morceaux
 part = np.zeros(len(F), int)                                   # 0 carrosserie, 1..4 roues, 5 galerie
-for i, (x, y) in enumerate(C['wheels']):
+for i, (x, y, cut, inner) in enumerate(C['wheels']):
     r = np.hypot(cen[:, 0] - x, cen[:, 1] - y)
-    for j, s in enumerate((-1, 1)): part[(r < C['cut']) & (cen[:, 2] * s > C['inner'])] = 1 + i * 2 + j
+    for j, s in enumerate((-1, 1)): part[(r < cut) & (cen[:, 2] * s > inner)] = 1 + i * 2 + j
 _, pid = np.unique(V.round(5), axis=0, return_inverse=True); pid = pid.ravel(); PF = pid[F]
 def comps(sel):
     idx = np.nonzero(sel)[0]; return [idx[c] for c in trimesh.graph.connected_components(trimesh.Trimesh(np.zeros((pid.max() + 1, 3)), PF[idx], process=False).face_adjacency, nodes=np.arange(len(idx)))]
-if C['rack']:
+if C.get('rack'):
     wood = (cen[:, 1] > 0.42) & (np.abs(cen[:, 2]) < 0.36) & (np.abs(cen[:, 0]) < 0.42) & (sat < 0.62) & (col.max(1) > 75) & (col[:, 0] > col[:, 2] + 18)
     for c in comps(wood):
         if V[F[c]][..., 1].max() > 0.6: part[c] = 5
@@ -66,7 +90,8 @@ turn = lambda n: np.stack([n[..., 2], n[..., 1], -n[..., 0]], -1)
 # couleur unie pour les bouchons : un point sombre et un point de peinture de la texture
 def spot(target):
     uv = UV[F].mean(1); return uv[np.argmin(np.abs(px(uv) - target).sum(1))]
-paint = np.median(col[(sat > 0.75) & (col[:, 0] > 180)], 0)
+body = col[(sat > 0.5) & (col.max(1) > 70) & (part == 0)]; key = (body // 12).astype(int) @ [1, 100, 10000]
+paint = np.median(body[key == np.bincount(key).argmax()], 0)      # la couleur la plus répandue
 def save(path, sel, cap, centre=None):
     f = F[sel]; P = place(V[f]); n = turn(N[f]); uv = UV[f]
     if cap is not None:
@@ -87,16 +112,20 @@ def save(path, sel, cap, centre=None):
 dark = spot(np.array([18, 18, 20])); orange = spot(paint)
 # deux passes : trous de roues sombres, trous du toit couleur peinture
 save(out + '.obj', part == 0, orange if not C['wheels'] else dark)
-if C['rack']: save(out + '-galerie.obj', part == 5, None)
-w = V[F[part == 2]].reshape(-1, 3); a = place(w); c = (a.min(0) + a.max(0)) / 2     # roue de référence : côté +X, avant
-save(out + '-roue.obj', part == 2, dark, c)
+if C.get('rack'): save(out + '-galerie.obj', part == 5, None)
+for i, suffix in ((2, ''), (4, '-ar')):                          # une roue avant et une roue arrière, côté +X
+    a = place(V[F[part == i]].reshape(-1, 3)); save(f'{out}-roue{suffix}.obj', part == i, dark, (a.min(0) + a.max(0)) / 2)
 for i in range(1, 5):
     a = place(V[F[part == i]].reshape(-1, 3)); print('roue', i, ((a.min(0) + a.max(0)) / 2).round(3), 'taille', (a.max(0) - a.min(0)).round(3))
 
 # --- zones à repeindre : la teinte d'origine
 f = img / 255.; mx, mn = f.max(2), f.min(2); d = np.maximum(mx - mn, 1e-6)
-hue = np.where((mx == f[..., 0]), ((f[..., 1] - f[..., 2]) / d) / 6, 0.5); ph = ((paint[1] - paint[2]) / (paint[0] - paint[2])) / 6
-A = np.clip((0.045 - np.abs(hue - ph)) / 0.015, 0, 1) * np.clip((d / np.maximum(mx, 1e-6) - 0.55) / 0.15, 0, 1)
+def hue(c):
+    mx, mn = c.max(-1), c.min(-1); d = np.maximum(mx - mn, 1e-6); r, g, b = c[..., 0], c[..., 1], c[..., 2]
+    return np.where(mx == r, ((g - b) / d) % 6, np.where(mx == g, (b - r) / d + 2, (r - g) / d + 4)) / 6
+dh = np.abs((hue(f) - hue(paint / 255) + 0.5) % 1 - 0.5)
+A = np.clip((0.045 - dh) / 0.015, 0, 1) * np.clip((d / np.maximum(mx, 1e-6) / (1 - paint.min() / paint.max()) - 0.62) / 0.17, 0, 1)
 A = nd.gaussian_filter(nd.grey_closing(A, 3), 0.7)
-Image.fromarray(np.dstack([img, (A * 255).astype(np.uint8)])).save(out + '.png')
+# jamais tout à fait transparent : la compression efface la couleur des points transparents
+Image.fromarray(np.dstack([img, (128 + A * 127).astype(np.uint8)])).save(out + '.png')
 print('peinture', (paint / 255).round(3))

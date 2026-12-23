@@ -1,6 +1,6 @@
-# Brief : jeu de petites voitures (v0.9)
+# Brief : jeu de petites voitures (v1.0)
 
-Statut : **prototype 0.8 (citadine Higgsfield) à tester** (voir `game/`).
+Statut : **prototype 0.9 (les quatre voitures Higgsfield) à tester** (voir `game/`).
 ✅ = décidé par toi · 💡 = proposition à valider
 
 ## En une phrase
@@ -72,7 +72,7 @@ Citadine et muscle car redessinées pour s'éloigner des modèles réels.
 ## Graphismes définitifs
 - ✅ Les voitures et les décors actuels sont provisoires : tout sera refait
 - ✅ Méthode : Higgsfield (modèle Meshy 7, 38 crédits par voiture) crée la voiture 3D à partir d'une image ; notre outil sépare les roues et la galerie et prépare la peinture. Tripo et Hunyuan échouent (temps dépassé)
-- 💡 Citadine faite, à valider ; restent buggy, muscle car, kart et décors
+- ✅ Les quatre voitures sont faites, à valider ; restent le pilote, les décors et les circuits
 - 💡 Le tracé des pistes reste construit dans le jeu, habillé de belles matières
 - 💡 Commencer par une seule voiture, la valider sur le téléphone, puis faire le reste
 

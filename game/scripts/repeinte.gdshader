@@ -10,12 +10,13 @@ uniform bool repaint = false;
 void fragment() {
 	vec4 t = texture(tex, UV);
 	vec3 c = t.rgb;
+	float painted = clamp(t.a * 2.0 - 1.0, 0.0, 1.0);
 	float dark = 1.0 - smoothstep(0.02, 0.1, max(c.r, max(c.g, c.b)));
 	if (repaint) {
 		// on garde les ombres et les reflets de l'image d'origine
-		float shade = c.r / origin.r;
-		float gloss = max(c.b - origin.b * shade, 0.0);
-		c = mix(c, paint * clamp(shade, 0.0, 1.3) + gloss * 0.6, t.a);
+		float shade = max(c.r, max(c.g, c.b)) / max(origin.r, max(origin.g, origin.b));
+		float gloss = max(min(c.r, min(c.g, c.b)) - min(origin.r, min(origin.g, origin.b)) * shade, 0.0);
+		c = mix(c, paint * clamp(shade, 0.0, 1.3) + gloss * 0.6, painted);
 	}
 	ALBEDO = c;
 	ROUGHNESS = mix(0.34, 0.2, dark);

@@ -1,4 +1,4 @@
-# Mini Drift, prototype 0.8
+# Mini Drift, prototype 0.9
 
 Course en 3 tours contre 3 adversaires ou contre-la-montre, sur un circuit de cuisine. Godot 4.7.2, tout est dessiné et sonorisé par le code.
 
