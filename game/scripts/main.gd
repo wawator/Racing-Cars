@@ -1,10 +1,14 @@
 extends Node3D
-## Contre-la-montre : décompte, tours, meilleur temps, menu de réglages.
+## Course en 3 tours contre 3 adversaires, ou contre-la-montre ; menu de réglages.
 
-enum { MENU, COUNT, RACE, PAUSE }
+enum { MENU, COUNT, RACE, PAUSE, FINISH }
+const LAPS := 3
+const RIVALS := ["muscle", "buggy", "kart"]
+const LEVELS := ["FACILE", "NORMAL", "DIFFICILE"]
+const PACE := [0.86, 0.94, 1.01]      # vitesse des adversaires / vitesse du joueur
 const SAVE := "user://reglages.cfg"
 const DEFAULTS := {"vitesse": 20.0, "direction": 2.0, "glisse": 1.5, "zoom": 1.2, "suivre": true, "boutons": false,
-	"commandes_y": 0.7, "course_pouce": 100.0, "son": true}
+	"commandes_y": 0.7, "course_pouce": 100.0, "son": true, "niveau": 1}
 
 var cfg := DEFAULTS.duplicate()
 var best := 0.0
@@ -14,10 +18,14 @@ var car: Car
 var pads: Pads
 var sfx: Sfx
 var cam: Camera3D
+var cars: Array[Car] = []         # cars[0] est le joueur
+var ais: Array[Ai] = []
+var solo := false                 # contre-la-montre
+var race_time := 0.0
+var rank := 1
 var count := 0.0
 var lap_time := 0.0
 var lap := 1
-var gate := 0
 var _yaw := 0.0
 var _focus := Vector3.ZERO
 var _shake := 0.0
@@ -25,8 +33,14 @@ var _shake := 0.0
 var _time: Label
 var _info: Label
 var _big: Label
+var _rank: Label
+var _map: Minimap
+var _results: PanelContainer
+var _rows: Array[Label] = []
+var _title: Label
 var _panel: PanelContainer
 var _resume: Button
+var _level: Button
 var _pause: Button
 var _sliders := {}
 
@@ -39,6 +53,15 @@ func _ready() -> void:
 	car = Car.new()
 	car.track = track
 	add_child(car)
+	cars.append(car)
+	ais.append(Ai.new(car))
+	for i in RIVALS.size():
+		var c := Car.new()
+		c.kind = RIVALS[i]
+		c.track = track
+		add_child(c)
+		cars.append(c)
+		ais.append(Ai.new(c, [1.4, -1.4, 0.0][i]))
 	sfx = Sfx.new()
 	add_child(sfx)
 	car.boosted.connect(func(_l): sfx.shot("boost"); _buzz(45))
@@ -46,8 +69,7 @@ func _ready() -> void:
 	car.bumped.connect(func(s): sfx.shot("bump"); _buzz(25); _shake = minf(s * 0.04, 0.4))
 	_ui()
 	_apply_cfg()
-	car.place(track.size() - 8)
-	_snap_camera()
+	_grid()
 
 func _buzz(ms: int) -> void:
 	if OS.has_feature("mobile"):
@@ -81,13 +103,25 @@ func _world() -> void:
 
 # ---------------------------------------------------------------- course
 
-func start_race() -> void:
-	car.place(track.size() - 8)
-	_snap_camera()
-	pads.release_all()
+## Grille de départ : le joueur part dernier, à lui de remonter.
+func _grid() -> void:
+	for i in cars.size():
+		var slot := 0 if solo else (3 if i == 0 else i - 1)
+		var c := cars[i]
+		c.visible = i == 0 or not solo
+		c.place(track.size() - 8 - slot * 6, 0.0 if solo else (2.0 if slot % 2 == 0 else -2.0))
+		c.progress = c.idx - track.size()
+		c.finish_time = -1.0
+	rank = 1 if solo else 4
 	lap = 1
 	lap_time = 0.0
-	gate = 0
+	race_time = 0.0
+	_snap_camera()
+
+func start_race(alone := false) -> void:
+	solo = alone
+	_grid()
+	pads.release_all()
 	count = 3.0
 	sfx.shot("beep")
 	_set_state(COUNT)
@@ -95,13 +129,15 @@ func start_race() -> void:
 func _set_state(s: int) -> void:
 	state = s
 	var menu := s == MENU or s == PAUSE
+	var hud := s == COUNT or s == RACE
 	_panel.visible = menu
+	_results.visible = s == FINISH
 	_resume.visible = s == PAUSE
-	_pause.visible = not menu
-	_time.visible = not menu
-	_info.visible = not menu
-	pads.active = not menu
-	if menu:
+	for n: CanvasItem in [_pause, _time, _info, _map]:
+		n.visible = hud
+	_rank.visible = hud and not solo
+	pads.active = hud
+	if not hud:
 		pads.release_all()
 		_big.text = ""
 
@@ -118,30 +154,83 @@ func _physics_process(dt: float) -> void:
 				_big.text = str(ceili(count))
 				if ceili(count) != before:
 					sfx.shot("beep")
-		RACE:
-			car.step(dt, pads.steer(), pads.drift())
-			lap_time += dt
-			_laps()
-			if car.wrong_time > 1.6:
-				car.place(car.idx)
+		RACE, FINISH:
+			_race(dt)
 	sfx.drive(car.speed, car.drifting, bool(cfg.son) and (state == RACE or state == COUNT))
 
-## Trois portes à passer dans l'ordre : impossible de tricher sur la ligne.
+func _race(dt: float) -> void:
+	race_time += dt
+	lap_time += dt
+	var n := 1 if solo else cars.size()
+	for i in n:
+		var c := cars[i]
+		if i == 0 and state == RACE:
+			c.step(dt, pads.steer(), pads.drift())
+		else:
+			# un peu d'élastique : la course reste serrée devant comme derrière
+			if i > 0:
+				var gap := (car.progress - c.progress) * Track.STEP
+				var spread: float = [0.0, 0.015, 0.0, -0.015][i]
+				c.top_speed = car.top_speed * (PACE[cfg.niveau] + spread + clampf(gap / 45.0, -1, 1) * 0.05)
+			ais[i].think(race_time, cars)
+			c.step(dt, ais[i].steer, ais[i].drift)
+		if c.wrong_time > 1.6:
+			c.place(c.idx)
+	for i in n:
+		for j in range(i + 1, n):
+			Car.collide(cars[i], cars[j])
+	for i in n:
+		if not solo and cars[i].finish_time < 0.0 and cars[i].progress >= LAPS * track.size():
+			cars[i].finish_time = race_time
+	rank = 1 + standings().find(car) if not solo else 1
+	if state == RACE:
+		_laps()
+	elif state == FINISH:
+		_fill_results()
+
+## Voitures classées : d'abord celles arrivées, puis les plus avancées.
+func standings() -> Array[Car]:
+	var l := cars.duplicate()
+	l.sort_custom(func(a: Car, b: Car):
+		if a.finish_time >= 0.0 and b.finish_time >= 0.0:
+			return a.finish_time < b.finish_time
+		if a.finish_time >= 0.0 or b.finish_time >= 0.0:
+			return a.finish_time >= 0.0
+		return a.progress > b.progress)
+	return l
+
 func _laps() -> void:
-	var f := float(car.idx) / track.size()
-	if gate < 3 and f > (gate + 1) * 0.25 and f < (gate + 1) * 0.25 + 0.2:
-		gate += 1
-	elif gate == 3 and f < 0.2:
-		gate = 0
-		var txt := "Tour %d   %s" % [lap, fmt(lap_time)]
-		if best <= 0.0 or lap_time < best:
-			best = lap_time
-			_save()
-			txt = "MEILLEUR TOUR   " + fmt(lap_time)
-			sfx.shot("best")
-		_flash(txt, 2.0)
-		lap += 1
-		lap_time = 0.0
+	if car.progress < lap * track.size():
+		return
+	var txt := "Tour %d   %s" % [lap, fmt(lap_time)]
+	if best <= 0.0 or lap_time < best:
+		best = lap_time
+		_save()
+		txt = "MEILLEUR TOUR   " + fmt(lap_time)
+		sfx.shot("best")
+	if not solo and lap == LAPS:
+		sfx.shot("best")
+		_buzz(120)
+		_set_state(FINISH)
+		_fill_results()
+		return
+	lap += 1
+	lap_time = 0.0
+	if not solo and lap == LAPS:
+		txt = "DERNIER TOUR !"
+	_flash(txt, 2.0)
+
+static func place_name(r: int) -> String:
+	return "1er" if r == 1 else "%de" % r
+
+func _fill_results() -> void:
+	_title.text = ["VICTOIRE !", "2e, bien joué !", "3e, sur le podium", "4e, on remet ça ?"][rank - 1]
+	var l := standings()
+	for i in l.size():
+		var c := l[i]
+		_rows[i].text = "%s    %s%s    %s" % [place_name(i + 1), Models.NAMES[c.kind], "  (toi)" if c == car else "",
+			fmt(c.finish_time) if c.finish_time >= 0.0 else "en course…"]
+		_rows[i].add_theme_color_override("font_color", Color("ffb066") if c == car else Color.WHITE)
 
 static func fmt(t: float) -> String:
 	return "%d:%05.2f" % [int(t) / 60, fmod(t, 60.0)]
@@ -172,7 +261,8 @@ func _process(dt: float) -> void:
 	cam.look_at(_focus - Vector3(0, 0, 1).rotated(Vector3.UP, _yaw) * 1.5)
 	cam.fov = lerpf(cam.fov, 42.0 if car.boost > 0.0 else 38.0, 1.0 - exp(-6.0 * dt))
 	_time.text = fmt(lap_time)
-	_info.text = "Tour %d    Record %s" % [lap, fmt(best) if best > 0.0 else "--"]
+	_info.text = "Tour %s    Record %s" % [str(lap) if solo else "%d/%d" % [lap, LAPS], fmt(best) if best > 0.0 else "--"]
+	_rank.text = "%s / %d" % [place_name(rank), cars.size()]
 
 # ---------------------------------------------------------------- interface
 
@@ -226,6 +316,36 @@ func _ui() -> void:
 	_pause.offset_bottom = 98
 	ui.add_child(_pause)
 
+	_rank = _label(60, ui)
+	_rank.position = Vector2(60, 120)
+	_rank.add_theme_color_override("font_color", Color("ffd35a"))
+	_map = Minimap.new()
+	_map.track = track
+	_map.cars = cars
+	ui.add_child(_map)
+	_map.set_anchors_and_offsets_preset(Control.PRESET_TOP_RIGHT)
+	_map.offset_left = -360
+	_map.offset_top = 22
+
+	_results = PanelContainer.new()
+	_results.add_theme_stylebox_override("panel", _style(Color(0.12, 0.11, 0.17, 0.93), 30))
+	ui.add_child(_results)
+	_results.set_anchors_and_offsets_preset(Control.PRESET_CENTER)
+	_results.grow_horizontal = Control.GROW_DIRECTION_BOTH
+	_results.grow_vertical = Control.GROW_DIRECTION_BOTH
+	var rv := VBoxContainer.new()
+	rv.add_theme_constant_override("separation", 14)
+	rv.custom_minimum_size.x = 620
+	_results.add_child(rv)
+	_title = _label(56, rv)
+	_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	for i in 4:
+		var l := _label(32, rv)
+		l.add_theme_constant_override("outline_size", 0)
+		_rows.append(l)
+	rv.add_child(_button("Rejouer", Color("f57c1f"), start_race.bind(false)))
+	rv.add_child(_button("Menu", Color(0.3, 0.3, 0.38), func(): _grid(); _set_state(MENU)))
+
 	_panel = PanelContainer.new()
 	_panel.add_theme_stylebox_override("panel", _style(Color(0.12, 0.11, 0.17, 0.93), 30))
 	ui.add_child(_panel)
@@ -237,23 +357,29 @@ func _ui() -> void:
 	_panel.add_child(row)
 
 	var left := VBoxContainer.new()
-	left.add_theme_constant_override("separation", 14)
+	left.add_theme_constant_override("separation", 10)
 	left.custom_minimum_size.x = 400
 	row.add_child(left)
 	_label(46, left).text = "MINI DRIFT"
 	var help := _label(22, left)
 	help.add_theme_constant_override("outline_size", 0)
-	help.text = "La voiture accélère toute seule.\nPouce gauche : pousse à gauche ou à droite.\nPouce droit : tiens DRIFT en tournant,\npuis lâche pour déclencher le turbo.\nPlus c'est long, plus il est puissant."
+	help.text = "Pouce gauche : pousse à gauche ou à droite.\nPouce droit : tiens DRIFT en tournant,\npuis lâche pour déclencher le turbo."
 	_slider(left, "commandes_y", "Position volant", 0.4, 0.8, 0.01)
 	_slider(left, "course_pouce", "Course du pouce", 50, 180, 5)
 	_resume = _button("Reprendre", Color("2f9e5b"), func(): _set_state(RACE if count <= 0.0 else COUNT))
 	left.add_child(_resume)
-	left.add_child(_button("Nouvelle course", Color("f57c1f"), start_race))
+	left.add_child(_button("Course : 3 tours, 3 adversaires", Color("f57c1f"), start_race.bind(false)))
+	left.add_child(_button("Contre-la-montre", Color("2f7fb8"), start_race.bind(true)))
 
 	var right := VBoxContainer.new()
 	right.add_theme_constant_override("separation", 10)
 	right.custom_minimum_size.x = 520
 	row.add_child(right)
+	_level = _button("", Color("8a4fd0"), func():
+		cfg.niveau = (int(cfg.niveau) + 1) % 3
+		_apply_cfg())
+	_level.add_theme_font_size_override("font_size", 26)
+	right.add_child(_level)
 	_slider(right, "vitesse", "Vitesse", 12, 26, 0.5)
 	_slider(right, "direction", "Direction", 1.2, 3.0, 0.1)
 	_slider(right, "glisse", "Glisse", 0.5, 2.0, 0.1)
@@ -332,6 +458,10 @@ func _apply_cfg() -> void:
 	car.top_speed = cfg.vitesse
 	car.turn_rate = cfg.direction
 	car.slide = cfg.glisse
+	for i in range(1, cars.size()):
+		cars[i].turn_rate = 2.0
+		cars[i].slide = 1.4
+	_level.text = "Adversaires  :  " + LEVELS[cfg.niveau]
 	pads.buttons = cfg.boutons
 	pads.height = cfg.commandes_y
 	pads.reach = cfg.course_pouce
@@ -355,6 +485,9 @@ func _notification(what: int) -> void:
 	if what == NOTIFICATION_WM_GO_BACK_REQUEST:
 		if state == RACE or state == COUNT:
 			_set_state(PAUSE)
+		elif state == FINISH:
+			_grid()
+			_set_state(MENU)
 		else:
 			get_tree().quit()
 	elif what == NOTIFICATION_APPLICATION_PAUSED and (state == RACE or state == COUNT):

@@ -1,6 +1,6 @@
-# Brief : jeu de petites voitures (v0.4)
+# Brief : jeu de petites voitures (v0.5)
 
-Statut : **prototype de conduite 0.3 à tester** (voir `game/`).
+Statut : **prototype de course 0.4 à tester** (voir `game/`).
 ✅ = décidé par toi · 💡 = proposition à valider
 
 ## En une phrase
@@ -48,6 +48,12 @@ Point à soigner : des critiques reprochent au jeu une physique et des adversair
 
 Premières fiches (à valider) : [citadine](concept/voitures/1-citadine.jpg), [buggy](concept/voitures/2-buggy.jpg), [muscle car](concept/voitures/3-muscle-car.jpg), [kart](concept/voitures/4-kart.jpg).
 Citadine et muscle car redessinées pour s'éloigner des modèles réels.
+
+## Course
+- ✅ 3 adversaires, course en 3 tours avec classement
+- 💡 Le joueur part dernier ; niveaux facile, normal, difficile ; léger effet d'élastique pour garder la course serrée
+- 💡 Mini-carte ; contacts entre voitures peu punitifs
+- 💡 Contre-la-montre conservé à part
 
 ## Personnalisation 💡
 - Visuel : peinture, jantes, ailerons, stickers, fumée, traces de pneus

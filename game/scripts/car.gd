@@ -7,6 +7,7 @@ signal boosted(level: int)
 signal bumped(strength: float)
 signal level_up(level: int)
 
+const RADIUS := 1.2                          # pour les contacts entre voitures
 const SIZE := 1.25                            # échelle visuelle
 const LEVEL_TIMES := [0.4, 1.0, 1.7]        # secondes de drift par palier
 const MAX_SLIP := 1.05                        # 60°
@@ -18,7 +19,10 @@ var top_speed := 18.0
 var turn_rate := 1.9
 var slide := 1.0            # 1 = normal, plus haut = glisse davantage
 
+var kind := "citadine"
 var track: Track
+var progress := 0.0        # avancée totale, en pas de circuit (tours compris)
+var finish_time := -1.0
 var pos := Vector2.ZERO
 var heading := 0.0
 var vel_angle := 0.0
@@ -48,9 +52,10 @@ static func dir(a: float) -> Vector2:
 func slip() -> float:
 	return wrapf(heading - vel_angle, -PI, PI)
 
-func place(i: int) -> void:
+func place(i: int, lat := 0.0) -> void:
 	idx = i
-	pos = track.pts[i]
+	lateral = lat
+	pos = track.pts[i] + track.normal(i) * lat
 	heading = atan2(track.tan[i].x, track.tan[i].y)
 	vel_angle = heading
 	speed = 0.0
@@ -126,7 +131,9 @@ func step(dt: float, steer_in: float, drift_in: bool) -> void:
 	heading = vel_angle + clampf(slip(), -MAX_SLIP, MAX_SLIP)
 	pos += dir(vel_angle) * speed * dt
 
+	var was := idx
 	idx = track.nearest(pos, idx)
+	progress += wrapi(idx - was, -track.size() / 2, track.size() / 2)
 	_walls(dt)
 	_apply(dt)
 
@@ -158,6 +165,36 @@ func _walls(dt: float) -> void:
 	else:
 		wrong_time = 0.0
 
+## Contact entre deux voitures : on les sépare et on échange un peu d'élan,
+## sans jamais envoyer personne en tête-à-queue.
+static func collide(a: Car, b: Car) -> void:
+	var d := b.pos - a.pos
+	var l := d.length()
+	if l >= RADIUS * 2.0 or l < 0.001:
+		return
+	var n := d / l
+	var push := (RADIUS * 2.0 - l) * 0.5
+	a.pos -= n * push
+	b.pos += n * push
+	var va := dir(a.vel_angle) * a.speed
+	var vb := dir(b.vel_angle) * b.speed
+	var rel := (va - vb).dot(n)
+	if rel <= 0.0:
+		return
+	var j := n * rel * 0.6
+	a._set_velocity(va - j)
+	b._set_velocity(vb + j)
+	if rel > 2.0:
+		a.bumped.emit(rel)
+		b.bumped.emit(rel)
+
+func _set_velocity(v: Vector2) -> void:
+	var s := v.length()
+	# la direction change peu, pour que le joueur garde la main
+	if s > 1.0:
+		vel_angle += clampf(wrapf(atan2(v.x, v.y) - vel_angle, -PI, PI), -0.12, 0.12)
+	speed = clampf(s, speed * 0.8, speed * 1.15 + 1.0)
+
 # ---------------------------------------------------------------- visuel
 
 func _apply(dt: float) -> void:
@@ -168,12 +205,12 @@ func _apply(dt: float) -> void:
 	var lean := clampf(slip() * 0.22, -0.16, 0.16)
 	_body.rotation.z = lerpf(_body.rotation.z, lean, 1.0 - exp(-10.0 * dt))
 	_body.rotation.x = lerpf(_body.rotation.x, -0.07 if boost > 0.0 else 0.0, 1.0 - exp(-8.0 * dt))
-	_spin = wrapf(_spin + speed * dt / (0.36 * SIZE), 0.0, TAU)
+	_spin = _spin + speed * dt / SIZE
 	for i in 4:
 		# en drift, les roues avant contre-braquent
 		var a := (slip() * -0.9 if drifting else -steer * 0.45) if i < 2 else 0.0
 		_wheels[i].rotation = Vector3(0, clampf(a, -0.7, 0.7), 0)
-		_wheels[i].get_child(0).rotation.x = _spin
+		_wheels[i].get_child(0).rotation.x = _spin / float(_wheels[i].get_meta("r"))
 	var smoking := drifting or (absf(slip()) > 0.33 and speed > 8.0)
 	for p in _smoke:
 		p.emitting = smoking
@@ -189,72 +226,22 @@ func _apply(dt: float) -> void:
 			_skid.set_instance_transform(_skid_i, t)
 			_skid_i = (_skid_i + 1) % _skid.instance_count
 
-func _mat(c: Color, rough := 0.35, emission := 0.0) -> StandardMaterial3D:
-	var m := StandardMaterial3D.new()
-	m.diffuse_mode = BaseMaterial3D.DIFFUSE_LAMBERT
-	m.albedo_color = c
-	m.roughness = rough
-	if emission > 0.0:
-		m.emission_enabled = true
-		m.emission = c
-		m.emission_energy_multiplier = emission
-	return m
-
-func _part(parent: Node3D, mesh: Mesh, mat: Material, p: Vector3, scl := Vector3.ONE, rot := Vector3.ZERO) -> MeshInstance3D:
-	var mi := MeshInstance3D.new()
-	mi.mesh = mesh
-	mi.material_override = mat
-	mi.position = p
-	mi.scale = scl
-	mi.rotation = rot
-	parent.add_child(mi)
-	return mi
-
 func _ready() -> void:
-	var orange := _mat(Color("f57c1f"))
-	var cream := _mat(Color("f3e6c8"), 0.5)
-	var dark := _mat(Color("23252c"), 0.8)
-	var glass := _mat(Color("1f2d3a"), 0.08)
-	var wood := _mat(Color("b98249"), 0.7)
-	var ball := SphereMesh.new()
-	ball.radial_segments = 28
-	ball.rings = 14
-	var box := BoxMesh.new()
 	_body = Node3D.new()
 	add_child(_body)
-	# la citadine : une bulle posée sur un pare-chocs crème (avant = +Z)
-	_part(_body, ball, orange, Vector3(0, 0.62, 0.02), Vector3(1.5, 0.95, 2.25))
-	_part(_body, ball, orange, Vector3(0, 0.98, -0.12), Vector3(1.28, 1.05, 1.5))
-	_part(_body, ball, glass, Vector3(0, 1.0, 0.0), Vector3(1.31, 0.8, 1.42))
-	_part(_body, ball, orange, Vector3(0, 1.2, -0.14), Vector3(1.2, 0.72, 1.36))
-	var cap := CapsuleMesh.new()
-	cap.radius = 0.2
-	cap.height = 1.5
-	_part(_body, cap, cream, Vector3(0, 0.36, 0.98), Vector3.ONE, Vector3(0, 0, PI / 2))
-	_part(_body, cap, cream, Vector3(0, 0.36, -0.98), Vector3.ONE, Vector3(0, 0, PI / 2))
-	for s: float in [-1.0, 1.0]:
-		_part(_body, box, cream, Vector3(s * 0.68, 0.34, 0), Vector3(0.16, 0.16, 1.1))
-		_part(_body, ball, cream, Vector3(s * 0.42, 0.72, 0.94), Vector3(0.4, 0.46, 0.22))
-		_part(_body, ball, _mat(Color("fff3c4"), 0.3, 0.8), Vector3(s * 0.42, 0.72, 0.99), Vector3(0.31, 0.37, 0.2))
-		_part(_body, ball, dark, Vector3(s * 0.4, 0.72, 1.07), Vector3(0.12, 0.2, 0.08))
-		_part(_body, box, wood, Vector3(s * 0.36, 1.64, -0.14), Vector3(0.08, 0.1, 1.0))
-	for k in 4:
-		_part(_body, box, wood, Vector3(0, 1.68, -0.52 + k * 0.25), Vector3(0.86, 0.05, 0.12))
-	_part(_body, box, _mat(Color("ff3b30"), 0.4, 0.9), Vector3(0, 0.74, -1.04), Vector3(0.9, 0.12, 0.08))
-	var tyre := CylinderMesh.new()
-	tyre.top_radius = 0.36
-	tyre.bottom_radius = 0.36
-	tyre.height = 0.3
-	tyre.radial_segments = 20
-	for w in [Vector3(0.7, 0.36, 0.7), Vector3(-0.7, 0.36, 0.7), Vector3(0.7, 0.36, -0.7), Vector3(-0.7, 0.36, -0.7)]:
+	var dark := Models.mat(Color("23252c"), 0.8)
+	var rim := Models.mat(Color("f3e6c8") if kind == "citadine" else Color("c3c8d0"), 0.4)
+	for w in Models.build(kind, _body):
 		var piv := Node3D.new()
-		piv.position = w
+		piv.position = w[0]
+		piv.set_meta("r", w[1])
 		add_child(piv)
 		var hub := Node3D.new()
 		piv.add_child(hub)
-		_part(hub, tyre, dark, Vector3.ZERO, Vector3.ONE, Vector3(0, 0, PI / 2))
-		_part(hub, tyre, cream, Vector3.ZERO, Vector3(0.6, 1.08, 0.6), Vector3(0, 0, PI / 2))
-		_part(hub, box, dark, Vector3.ZERO, Vector3(0.34, 0.09, 0.3))
+		var d: float = w[1] * 2.0
+		Models.part(hub, Models.cyl(), dark, Vector3.ZERO, Vector3(d, w[2], d), Vector3(0, 0, PI / 2))
+		Models.part(hub, Models.cyl(), rim, Vector3.ZERO, Vector3(d * 0.6, w[2] * 1.06, d * 0.6), Vector3(0, 0, PI / 2))
+		Models.part(hub, Models.rounded(), dark, Vector3.ZERO, Vector3(w[2] * 1.12, d * 0.13, d * 0.42))
 		_wheels.append(piv)
 	for s: float in [-1.0, 1.0]:
 		_smoke.append(_particles(Vector3(s * 0.65, 0.25, -0.9), 26, 0.75, 1.7, 0.9, 0.6))
@@ -315,7 +302,7 @@ func _make_skid() -> void:
 	_skid = MultiMesh.new()
 	_skid.transform_format = MultiMesh.TRANSFORM_3D
 	_skid.mesh = q
-	_skid.instance_count = 1200
+	_skid.instance_count = 1200 if kind == "citadine" else 400
 	_skid.physics_interpolation_quality = MultiMesh.INTERP_QUALITY_FAST
 	for i in _skid.instance_count:
 		_skid.set_instance_transform(i, Transform3D(Basis().scaled(Vector3.ONE * 0.001), Vector3(0, -5, 0)))

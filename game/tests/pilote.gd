@@ -1,58 +1,44 @@
 extends SceneTree
-## Pilote automatique. Vérifie le circuit et la conduite :
-##   godot --headless --path game -s tests/pilote.gd
-## Avec un écran, --shots=DOSSIER enregistre des captures.
+## Un robot joue à la place du joueur. Vérifie circuit, course et classement :
+##   godot --headless --path game --fixed-fps 120 -s tests/pilote.gd -- --niveau=1
+## Options : --solo (contre-la-montre), --shots=DOSSIER (captures, avec écran).
 
 var main
-var t := 0.0
+var solo := false
+var level := 1
 var shots := ""
-var drift_on := true
+var ok := true
+var t := 0.0
+var frame := 0
+var bumps := 0
+var overlap := 0.0
+var low := 0.0
 var laps: Array[float] = []
 var last_lap := 1
 var last_time := 0.0
-var boosts := {1: 0, 2: 0, 3: 0}
-var bumps := 0
+var after := 0.0
+var ranks: Array[int] = []
 var respawns := 0
-var frame := 0
-var max_slip := 0.0
-var ok := true
-var low := 0.0
-var high := 1.0
 
 class Bot extends Pads:
-	var s := 0.0
-	var d := false
-	func steer() -> float: return s
-	func drift() -> bool: return d
+	var ai: Ai
+	func steer() -> float: return ai.steer
+	func drift() -> bool: return ai.drift
 
 func _initialize() -> void:
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("--shots="): shots = a.substr(8)
-		if a == "--no-drift": drift_on = false
+		if a.begins_with("--niveau="): level = int(a.substr(9))
+		if a == "--solo": solo = true
+	seed(7)
 	_geometry()
 	main = load("res://main.tscn").instantiate()
 	root.add_child(main)
 	_go.call_deferred()
 
-func _go() -> void:
-	if shots != "":
-		for i in 8: await process_frame
-		_shot("menu")
-	main.cfg = main.DEFAULTS.duplicate()
-	main._apply_cfg()
-	main.best = 0.0
-	var bot := Bot.new()
-	bot.car = main.car
-	main.pads.get_parent().add_child(bot)
-	main.pads.queue_free()
-	main.pads = bot
-	main.car.boosted.connect(func(l): boosts[l] += 1)
-	main.car.bumped.connect(func(_s): bumps += 1)
-	main.start_race()
-	physics_frame.connect(_tick)
-
-func _shot(n: String) -> void:
-	root.get_texture().get_image().save_png(shots + "/" + n + ".png")
+func fail(s: String) -> void:
+	ok = false
+	print("ECHEC : " + s)
 
 func _geometry() -> void:
 	var tr := Track.new()
@@ -62,49 +48,78 @@ func _geometry() -> void:
 	for i in n:
 		maxc = maxf(maxc, absf(tr.curv[i]))
 		for j in range(i + 60, n):
-			if n - j + i > 60:
-				mind = minf(mind, tr.pts[i].distance_to(tr.pts[j]))
-	print("circuit : %.0f unités, rayon mini %.1f, écart mini entre deux portions %.1f" % [n * Track.STEP, 1.0 / maxc, mind])
-	if mind < 2.0 * Track.WALL + 1.5: ok = false; print("ECHEC : portions trop proches")
-	if 1.0 / maxc < Track.WALL + 1.5: ok = false; print("ECHEC : virage trop serré")
+			if n - j + i > 60: mind = minf(mind, tr.pts[i].distance_to(tr.pts[j]))
+	if mind < 2.0 * Track.WALL + 1.5: fail("portions trop proches")
+	if 1.0 / maxc < Track.WALL + 1.5: fail("virage trop serré")
 	tr.free()
 
+func shot(n: String) -> void:
+	if shots != "": root.get_texture().get_image().save_png(shots + "/" + n + ".png")
+
+func _go() -> void:
+	main.cfg = main.DEFAULTS.duplicate()
+	main.cfg.niveau = level
+	main._apply_cfg()
+	main.best = 0.0
+	if shots != "":
+		for i in 6: await process_frame
+		shot("menu")
+	var bot := Bot.new()
+	bot.car = main.car
+	bot.ai = main.ais[0]
+	bot.reach = 100.0
+	bot.height = main.pads.height
+	main.pads.get_parent().add_child(bot)
+	main.pads.queue_free()
+	main.pads = bot
+	main.car.bumped.connect(func(_s): bumps += 1)
+	main.start_race(solo)
+	physics_frame.connect(_tick)
+
 func _tick() -> void:
-	var c: Car = main.car
-	var tr: Track = main.track
-	var dt := 1.0 / Engine.physics_ticks_per_second
-	t += dt
-	if main.state != 2: return
-	var n := tr.size()
-	var ahead := tr.pts[(c.idx + int(clampf(c.speed * 0.42, 5, 12) / Track.STEP)) % n]
-	var want := atan2(ahead.x - c.pos.x, ahead.y - c.pos.y)
-	var ref := c.vel_angle if c.drifting else lerp_angle(c.vel_angle, c.heading, 0.5)
-	var err := -wrapf(want - ref, -PI, PI)
-	main.pads.s = clampf(err * 3.2, -1, 1)
-	var cv := 0.0
-	for k in range(4, 26, 3):
-		cv += absf(tr.curv[(c.idx + k) % n])
-	cv /= 8.0
-	main.pads.d = drift_on and (cv > 0.045 if not c.drifting else cv > 0.025)
-	max_slip = maxf(max_slip, absf(c.slip()) if c.drifting else 0.0)
-	var y: float = main.cam.unproject_position(c.global_position).y / root.get_visible_rect().size.y
-	low = maxf(low, y)
-	high = minf(high, y)
-	if c.wrong_time > 1.59: respawns += 1
-	if absf(c.lateral) > Track.WALL: ok = false; print("ECHEC : hors barrières")
-	if main.lap != last_lap:
-		laps.append(last_time)
-		last_lap = main.lap
-	last_time = main.lap_time
+	t += 1.0 / Engine.physics_ticks_per_second
 	frame += 1
-	if shots != "" and frame % 170 == 0:
-		_shot("jeu%02d" % (frame / 170))
-		if frame / 170 == 10: quit()
-	if laps.size() >= 3 or t > 120.0:
-		print("drift %s : tours %s" % [drift_on, laps.map(func(x): return "%.2f" % x)])
-		print("turbos par palier %s, chocs %d, remises en piste %d, glisse max %d°" % [boosts, bumps, respawns, rad_to_deg(max_slip)])
-		print("voiture à l'écran entre %d%% et %d%% de la hauteur" % [high * 100, low * 100])
-		if low > 0.88: ok = false; print("ECHEC : voiture trop près du bord bas")
-		if laps.size() < 3: ok = false; print("ECHEC : 3 tours non bouclés en 120 s")
-		print("RESULTAT : " + ("OK" if ok else "ECHEC"))
-		quit(0 if ok else 1)
+	if shots != "":
+		if frame == 200: shot("depart")
+		if frame % 200 == 160 and frame > 400 and frame < 2000: shot("course%d" % (frame / 200))
+	if main.state == 2:
+		main.ais[0].think(t, main.cars)
+		if main.lap != last_lap:
+			laps.append(last_time)
+			last_lap = main.lap
+			ranks.append(main.rank)
+		last_time = main.lap_time
+		var y: float = main.cam.unproject_position(main.car.global_position).y / root.get_visible_rect().size.y
+		low = maxf(low, y)
+		for c in main.cars:
+			if absf(c.lateral) > Track.WALL: fail("hors barrières")
+			if c.wrong_time > 1.59: respawns += 1
+		if not solo:
+			for i in 4:
+				for j in range(i + 1, 4):
+					overlap = maxf(overlap, 2 * Car.RADIUS - main.cars[i].pos.distance_to(main.cars[j].pos))
+	if main.state == 4:
+		if after == 0.0: laps.append(last_time)
+		after += 1.0 / Engine.physics_ticks_per_second
+		var all := true
+		for c in main.cars: all = all and c.finish_time >= 0.0
+		if after > 1.0 and shots != "": shot("arrivee"); quit(); return
+		if all: _end()
+	elif solo and laps.size() == 3: _end()
+	if t > 110.0: fail("course non terminée en 110 s"); _end()
+
+func _end() -> void:
+	physics_frame.disconnect(_tick)
+	print("%s : tours du robot %s" % ["solo" if solo else main.LEVELS[level], laps.map(func(x): return "%.2f" % x)])
+	if not solo:
+		var prev := -1.0
+		for c in main.standings():
+			print("   %-9s %s" % [c.kind, main.fmt(c.finish_time)])
+			if c.finish_time < prev: fail("classement faux")
+			prev = c.finish_time
+		if main.standings()[main.rank - 1] != main.car: fail("place affichée fausse")
+		print("   chocs du robot %d, remises en piste %d, chevauchement max %.2f, places à chaque tour %s" % [bumps, respawns, overlap, ranks])
+		if overlap > 0.8: fail("voitures l'une dans l'autre")
+	if low > 0.88: fail("voiture trop près du bord bas")
+	print("RESULTAT : " + ("OK" if ok else "ECHEC"))
+	quit(0 if ok else 1)

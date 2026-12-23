@@ -58,10 +58,10 @@ func _go() -> void:
 	main._apply_cfg()
 	var start: Button
 	for b in main._panel.find_children("*", "Button", true, false):
-		if b.text == "Nouvelle course": start = b
+		if b.text == "Contre-la-montre": start = b
 	finger(0, center(start), true); await ticks(3)
 	finger(0, center(start), false); await ticks(3)
-	check("« Nouvelle course » lance le décompte", main.state == 1)
+	check("« Contre-la-montre » lance le décompte", main.state == 1)
 	main.count = 0.01
 	await ticks(60)
 	check("la course démarre et la voiture avance seule", main.state == 2 and main.car.speed > 3)
