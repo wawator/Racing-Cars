@@ -43,7 +43,7 @@ Point à soigner : des critiques reprochent au jeu une physique et des adversair
 | Kart | ●●● | ●●○ | ●●○ | Experts |
 
 Premières fiches (à valider) : [citadine](concept/voitures/1-citadine.jpg), [buggy](concept/voitures/2-buggy.jpg), [muscle car](concept/voitures/3-muscle-car.jpg), [kart](concept/voitures/4-kart.jpg).
-Citadine redessinée. Muscle car : encore trop proche de modèles réels, nouvelle version en cours.
+Citadine et muscle car redessinées pour s'éloigner des modèles réels.
 
 ## Personnalisation 💡
 - Visuel : peinture, jantes, ailerons, stickers, fumée, traces de pneus
