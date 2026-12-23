@@ -162,9 +162,18 @@ static func wheel(hub: Node3D, r: float, w: float, l: Dictionary) -> void:
 	var d := r * 2.0
 	var flat := Vector3(0, 0, PI / 2)
 	var dark := mat(Color("23252c"), 0.8)
-	part(hub, cyl(), dark, Vector3.ZERO, Vector3(d, w, d), flat)
+	part(hub, tyre(), dark, Vector3.ZERO, Vector3(w, d, d))
+	if l.rim == 0 and l.kind == "citadine":
+		part(hub, cyl(), dark, Vector3.ZERO, Vector3(d * 0.62, w * 0.9, d * 0.62), flat)
+		var face := mat(Color.WHITE, 0.45)
+		face.albedo_texture = preload("res://assets/cars/jante-citadine.png")
+		face.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA_SCISSOR
+		var q := QuadMesh.new()
+		for s: float in [-1.0, 1.0]:
+			part(hub, q, face, Vector3(s * w * 0.47, 0, 0), Vector3(d * 0.68, d * 0.68, 1), Vector3(0, s * PI / 2, 0))
+		return
 	if l.rim == 0:
-		var rim := mat(Color("f3e6c8") if l.kind == "citadine" else Color("c3c8d0"), 0.4)
+		var rim := mat(Color("c3c8d0"), 0.4)
 		part(hub, cyl(), rim, Vector3.ZERO, Vector3(d * 0.6, w * 1.06, d * 0.6), flat)
 		part(hub, rounded(), dark, Vector3.ZERO, Vector3(w * 1.12, d * 0.13, d * 0.42))
 		return
@@ -187,30 +196,58 @@ static func _sunroof(b: Node3D, l: Dictionary, p: Vector3) -> void:
 	part(b, cyl(), mat(Color("15161b"), 0.8), p, Vector3(0.74, 0.06, 0.74))
 	pilot(b, p - Vector3(0, 0.08, 0), helmet_of(l), 0.92)
 
+## Carrosserie sculptée d'après la fiche (voir tools/sculpter.py).
+static func sculpted(b: Node3D, id: String, l: Dictionary, origin: Color) -> void:
+	var m := ShaderMaterial.new()
+	m.shader = preload("res://scripts/repeinte.gdshader")
+	m.set_shader_parameter("tex", load("res://assets/cars/%s.png" % id))
+	m.set_shader_parameter("origin", origin)
+	m.set_shader_parameter("repaint", l.paint != 0)
+	m.set_shader_parameter("paint", paint_of(l))
+	part(b, load("res://assets/cars/%s.obj" % id), m, Vector3.ZERO)
+
+## Pneu aux épaules arrondies, axe X, diamètre et largeur 1.
+static var _tyre: ArrayMesh
+static func tyre() -> ArrayMesh:
+	if _tyre == null:
+		var prof := [Vector2(-0.44, 0.3), Vector2(-0.5, 0.36), Vector2(-0.49, 0.43), Vector2(-0.4, 0.485), Vector2(-0.2, 0.5),
+			Vector2(0.2, 0.5), Vector2(0.4, 0.485), Vector2(0.49, 0.43), Vector2(0.5, 0.36), Vector2(0.44, 0.3)]
+		var st := SurfaceTool.new()
+		st.begin(Mesh.PRIMITIVE_TRIANGLES)
+		var n := 28
+		for i in prof.size():
+			for k in n + 1:
+				var a := TAU * k / n
+				st.add_vertex(Vector3(prof[i].x, cos(a) * prof[i].y, sin(a) * prof[i].y))
+		for i in prof.size() - 1:
+			for k in n:
+				var q := i * (n + 1) + k
+				for j: int in [q, q + 1, q + n + 1, q + 1, q + n + 2, q + n + 1]:
+					st.add_index(j)
+		st.generate_normals()
+		_tyre = st.commit()
+	return _tyre
+
 static func _citadine(b: Node3D, orange: Material, l: Dictionary) -> Array:
-	var cream := mat(Color("f3e6c8"), 0.5)
-	var dark := mat(Color("23252c"), 0.8)
 	var wood := mat(Color("b98249"), 0.7)
-	part(b, ball(), orange, Vector3(0, 0.62, 0.02), Vector3(1.5, 0.95, 2.25))
-	part(b, ball(), orange, Vector3(0, 0.98, -0.12), Vector3(1.28, 1.05, 1.5))
-	part(b, ball(), mat(Color("1f2d3a"), 0.08), Vector3(0, 1.0, 0), Vector3(1.31, 0.8, 1.42))
-	part(b, ball(), orange, Vector3(0, 1.2, -0.14), Vector3(1.2, 0.72, 1.36))
-	for z: float in [-0.98, 0.98]:
-		part(b, rounded(), cream, Vector3(0, 0.36, z), Vector3(1.5, 0.38, 0.4))
+	var dark := mat(Color("23252c"), 0.4)
+	sculpted(b, "citadine", l, Color(0.875, 0.475, 0.149))
 	for s: float in [-1.0, 1.0]:
-		part(b, rounded(), cream, Vector3(s * 0.68, 0.34, 0), Vector3(0.16, 0.18, 1.2))
-		part(b, ball(), cream, Vector3(s * 0.42, 0.72, 0.94), Vector3(0.4, 0.46, 0.22))
-		part(b, ball(), mat(Color("fff3c4"), 0.3, 0.8), Vector3(s * 0.42, 0.72, 0.99), Vector3(0.31, 0.37, 0.2))
-		part(b, ball(), dark, Vector3(s * 0.4, 0.72, 1.07), Vector3(0.12, 0.2, 0.08))
+		bar(b, orange, Vector3(s * 0.66, 0.98, 0.42), Vector3(s * 0.84, 1.08, 0.44), 0.035)
+		part(b, ball(), orange, Vector3(s * 0.88, 1.12, 0.45), Vector3(0.2, 0.18, 0.16))
+		part(b, ball(), dark, Vector3(s * 0.88, 1.12, 0.41), Vector3(0.15, 0.13, 0.12))
 		if not l.open:
-			part(b, rounded(), wood, Vector3(s * 0.36, 1.64, -0.14), Vector3(0.08, 0.1, 1.0))
+			var x := s * 0.4
+			var c := [Vector3(x, 1.6, 0.32), Vector3(x, 1.8, 0.24), Vector3(x, 1.84, -0.12), Vector3(x, 1.8, -0.5), Vector3(x, 1.58, -0.6)]
+			for i in 4:
+				bar(b, wood, c[i], c[i + 1], 0.045)
+				part(b, ball(), wood, c[i], Vector3.ONE * 0.09)
 	if l.open:
-		_sunroof(b, l, Vector3(0, 1.54, -0.1))
-	for k in (0 if l.open else 4):
-		part(b, rounded(), wood, Vector3(0, 1.68, -0.52 + k * 0.25), Vector3(0.86, 0.05, 0.12))
-	part(b, rounded(), mat(Color("ff3b30"), 0.4, 0.9), Vector3(0, 0.74, -1.04), Vector3(0.9, 0.12, 0.1))
-	return [[Vector3(0.7, 0.36, 0.7), 0.36, 0.3], [Vector3(-0.7, 0.36, 0.7), 0.36, 0.3],
-		[Vector3(0.7, 0.36, -0.7), 0.36, 0.3], [Vector3(-0.7, 0.36, -0.7), 0.36, 0.3]]
+		_sunroof(b, l, Vector3(0, 1.68, -0.12))
+	for k in (0 if l.open else 6):
+		part(b, rounded(), wood, Vector3(0, 1.76, -0.45 + k * 0.13), Vector3(0.84, 0.045, 0.085))
+	return [[Vector3(0.7, 0.31, 0.552), 0.31, 0.3], [Vector3(-0.7, 0.31, 0.552), 0.31, 0.3],
+		[Vector3(0.7, 0.31, -0.642), 0.31, 0.3], [Vector3(-0.7, 0.31, -0.642), 0.31, 0.3]]
 
 static func _buggy(b: Node3D, green: Material, l: Dictionary) -> Array:
 	var cage := mat(Color("4a4d57"), 0.45)

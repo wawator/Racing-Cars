@@ -1,4 +1,4 @@
-# Mini Drift, prototype 0.6
+# Mini Drift, prototype 0.7
 
 Course en 3 tours contre 3 adversaires ou contre-la-montre, sur un circuit de cuisine. Godot 4.7.2, tout est dessiné et sonorisé par le code.
 
@@ -6,6 +6,7 @@ Course en 3 tours contre 3 adversaires ou contre-la-montre, sur un circuit de cu
 - `scripts/track.gd` : le tracé (`CORNERS` : x, z, rayon)
 - `scripts/main.gd` : course, caméra, menu de réglages
 - `scripts/models.gd` : les 4 voitures et le pilote ; `scripts/ai.gd` : les adversaires
+- `tools/sculpter.py` : fabrique une carrosserie à partir des vues de face, de dos et de côté (`tools/vues/`)
 - `scripts/garage_ui.gd` : le garage (choix et personnalisation)
 - `scripts/net.gd` : parties à plusieurs sur le même Wi-Fi (sans internet ni serveur)
 - `scripts/pads.gd` : commandes tactiles ; `scripts/sfx.gd` : sons ; `scripts/scenery.gd` : décor

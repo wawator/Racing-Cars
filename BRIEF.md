@@ -1,6 +1,6 @@
-# Brief : jeu de petites voitures (v0.7)
+# Brief : jeu de petites voitures (v0.8)
 
-Statut : **prototype 0.6 (garage) à tester** (voir `game/`).
+Statut : **prototype 0.7 (première voiture définitive) à tester** (voir `game/`).
 ✅ = décidé par toi · 💡 = proposition à valider
 
 ## En une phrase
@@ -71,7 +71,8 @@ Citadine et muscle car redessinées pour s'éloigner des modèles réels.
 
 ## Graphismes définitifs
 - ✅ Les voitures et les décors actuels sont provisoires : tout sera refait
-- 💡 Objets 3D fabriqués avec Higgsfield à partir de nos fiches, allégés puis intégrés au jeu
+- ✅ Méthode : Higgsfield dessine les vues de face, de dos et de côté ; notre outil sculpte la voiture et projette les images dessus (la 3D automatique de Higgsfield était bloquée)
+- 💡 Citadine faite, à valider ; restent buggy, muscle car, kart et décors
 - 💡 Le tracé des pistes reste construit dans le jeu, habillé de belles matières
 - 💡 Commencer par une seule voiture, la valider sur le téléphone, puis faire le reste
 
