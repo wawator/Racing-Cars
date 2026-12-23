@@ -1,4 +1,4 @@
-# Brief : jeu de petites voitures (v0.1)
+# Brief : jeu de petites voitures (v0.2)
 
 Statut : **en préparation, aucun développement lancé.**
 ✅ = décidé par toi · 💡 = proposition à valider
@@ -11,6 +11,9 @@ Des courses nerveuses de voitures miniatures, vues d'en haut, dans des décors d
 - ✅ Moteur : Godot 4
 - ✅ Petites voitures personnalisables, drift stylé, prise en main simple selon les modèles
 - ✅ Inspiration principale : Mini Motor Racing
+- ✅ Style visuel : **cartoon coloré** ([image de référence](concept/styles/2-cartoon.jpg))
+- 💡 Caméra plus haute, comme sur [l'essai low-poly](concept/styles/3-low-poly.jpg), et décor allégé pour rester lisible sur téléphone
+- 💡 Voitures au dessin original, sans ressemblance avec de vrais modèles
 
 ## Inspiration : ce qu'on garde, ce qu'on change
 | Mini Motor Racing | Notre jeu 💡 |
@@ -64,7 +67,6 @@ Point à soigner : des critiques reprochent au jeu une physique et des adversair
 But : vérifier que conduire est amusant avant de produire le reste.
 
 ## À trancher
-- Style visuel : 3 pistes comparées dans `concept/styles/` ([jouet réaliste](concept/styles/1-jouet-realiste.jpg), [cartoon](concept/styles/2-cartoon.jpg), [low-poly](concept/styles/3-low-poly.jpg))
 - Premier décor (proposé : cuisine)
 - Projet perso ou publication Play Store
 - Modèle de téléphone pour les tests
