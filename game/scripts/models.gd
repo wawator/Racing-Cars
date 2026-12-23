@@ -140,7 +140,7 @@ static func build(l: Dictionary, body: Node3D) -> Array:
 			_wing(body, paint, l.wing, 0.7, -1.22, 1.35)
 			return _kart(body, paint, l)
 	_wing(body, paint, l.wing, 0.95, -1.12, 1.45)
-	return _citadine(body, paint, l)
+	return _citadine(body, l)
 
 ## Aileron : `y` et `z` sont le point d'attache à l'arrière.
 static func _wing(b: Node3D, paint: Material, w: int, y: float, z: float, width: float) -> void:
@@ -159,19 +159,15 @@ static func _wing(b: Node3D, paint: Material, w: int, y: float, z: float, width:
 
 ## Jantes : deux faces identiques, visibles des deux côtés de la roue.
 static func wheel(hub: Node3D, r: float, w: float, l: Dictionary) -> void:
+	if l.rim == 0 and l.kind in SCULPTED:
+		var q := part(hub, load("res://assets/cars/%s-roue.obj" % l.kind), skin(l.kind), Vector3.ZERO)
+		if hub.position.x < 0.0:
+			q.rotation.y = PI
+		return
 	var d := r * 2.0
 	var flat := Vector3(0, 0, PI / 2)
 	var dark := mat(Color("23252c"), 0.8)
 	part(hub, tyre(), dark, Vector3.ZERO, Vector3(w, d, d))
-	if l.rim == 0 and l.kind == "citadine":
-		part(hub, cyl(), dark, Vector3.ZERO, Vector3(d * 0.62, w * 0.9, d * 0.62), flat)
-		var face := mat(Color.WHITE, 0.45)
-		face.albedo_texture = preload("res://assets/cars/jante-citadine.png")
-		face.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA_SCISSOR
-		var q := QuadMesh.new()
-		for s: float in [-1.0, 1.0]:
-			part(hub, q, face, Vector3(s * w * 0.47, 0, 0), Vector3(d * 0.68, d * 0.68, 1), Vector3(0, s * PI / 2, 0))
-		return
 	if l.rim == 0:
 		var rim := mat(Color("c3c8d0"), 0.4)
 		part(hub, cyl(), rim, Vector3.ZERO, Vector3(d * 0.6, w * 1.06, d * 0.6), flat)
@@ -196,15 +192,18 @@ static func _sunroof(b: Node3D, l: Dictionary, p: Vector3) -> void:
 	part(b, cyl(), mat(Color("15161b"), 0.8), p, Vector3(0.74, 0.06, 0.74))
 	pilot(b, p - Vector3(0, 0.08, 0), helmet_of(l), 0.92)
 
-## Carrosserie sculptée d'après la fiche (voir tools/sculpter.py).
-static func sculpted(b: Node3D, id: String, l: Dictionary, origin: Color) -> void:
+## Voitures fabriquées avec Higgsfield, découpées par tools/decouper.py, et leur peinture d'origine.
+const SCULPTED := {"citadine": Color(0.922, 0.475, 0.114)}
+
+static func skin(id: String, l := {}) -> ShaderMaterial:
 	var m := ShaderMaterial.new()
 	m.shader = preload("res://scripts/repeinte.gdshader")
 	m.set_shader_parameter("tex", load("res://assets/cars/%s.png" % id))
-	m.set_shader_parameter("origin", origin)
-	m.set_shader_parameter("repaint", l.paint != 0)
-	m.set_shader_parameter("paint", paint_of(l))
-	part(b, load("res://assets/cars/%s.obj" % id), m, Vector3.ZERO)
+	m.set_shader_parameter("origin", SCULPTED[id])
+	if not l.is_empty() and l.paint != 0:
+		m.set_shader_parameter("repaint", true)
+		m.set_shader_parameter("paint", paint_of(l))
+	return m
 
 ## Pneu aux épaules arrondies, axe X, diamètre et largeur 1.
 static var _tyre: ArrayMesh
@@ -228,26 +227,15 @@ static func tyre() -> ArrayMesh:
 		_tyre = st.commit()
 	return _tyre
 
-static func _citadine(b: Node3D, orange: Material, l: Dictionary) -> Array:
-	var wood := mat(Color("b98249"), 0.7)
-	var dark := mat(Color("23252c"), 0.4)
-	sculpted(b, "citadine", l, Color(0.875, 0.475, 0.149))
-	for s: float in [-1.0, 1.0]:
-		bar(b, orange, Vector3(s * 0.66, 0.98, 0.42), Vector3(s * 0.84, 1.08, 0.44), 0.035)
-		part(b, ball(), orange, Vector3(s * 0.88, 1.12, 0.45), Vector3(0.2, 0.18, 0.16))
-		part(b, ball(), dark, Vector3(s * 0.88, 1.12, 0.41), Vector3(0.15, 0.13, 0.12))
-		if not l.open:
-			var x := s * 0.4
-			var c := [Vector3(x, 1.6, 0.32), Vector3(x, 1.8, 0.24), Vector3(x, 1.84, -0.12), Vector3(x, 1.8, -0.5), Vector3(x, 1.58, -0.6)]
-			for i in 4:
-				bar(b, wood, c[i], c[i + 1], 0.045)
-				part(b, ball(), wood, c[i], Vector3.ONE * 0.09)
+static func _citadine(b: Node3D, l: Dictionary) -> Array:
+	var m := skin("citadine", l)
+	part(b, load("res://assets/cars/citadine.obj"), m, Vector3.ZERO)
 	if l.open:
-		_sunroof(b, l, Vector3(0, 1.68, -0.12))
-	for k in (0 if l.open else 6):
-		part(b, rounded(), wood, Vector3(0, 1.76, -0.45 + k * 0.13), Vector3(0.84, 0.045, 0.085))
-	return [[Vector3(0.7, 0.31, 0.552), 0.31, 0.3], [Vector3(-0.7, 0.31, 0.552), 0.31, 0.3],
-		[Vector3(0.7, 0.31, -0.642), 0.31, 0.3], [Vector3(-0.7, 0.31, -0.642), 0.31, 0.3]]
+		_sunroof(b, l, Vector3(0, 1.6, -0.12))
+	else:
+		part(b, load("res://assets/cars/citadine-galerie.obj"), m, Vector3.ZERO)
+	return [[Vector3(0.645, 0.31, 0.581), 0.31, 0.34], [Vector3(-0.645, 0.31, 0.581), 0.31, 0.34],
+		[Vector3(0.645, 0.31, -0.613), 0.31, 0.34], [Vector3(-0.645, 0.31, -0.613), 0.31, 0.34]]
 
 static func _buggy(b: Node3D, green: Material, l: Dictionary) -> Array:
 	var cage := mat(Color("4a4d57"), 0.45)
