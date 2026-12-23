@@ -3,7 +3,8 @@ extends Node3D
 
 enum { MENU, COUNT, RACE, PAUSE }
 const SAVE := "user://reglages.cfg"
-const DEFAULTS := {"vitesse": 18.0, "direction": 1.9, "glisse": 1.0, "zoom": 1.0, "suivre": false, "fleches": false, "son": true}
+const DEFAULTS := {"vitesse": 20.0, "direction": 1.5, "glisse": 1.5, "zoom": 1.2, "suivre": true, "boutons": false,
+	"hauteur": 0.56, "volant": 75.0, "son": true}
 
 var cfg := DEFAULTS.duplicate()
 var best := 0.0
@@ -97,6 +98,8 @@ func _set_state(s: int) -> void:
 	_panel.visible = menu
 	_resume.visible = s == PAUSE
 	_pause.visible = not menu
+	_time.visible = not menu
+	_info.visible = not menu
 	pads.active = not menu
 	if menu:
 		pads.release_all()
@@ -158,7 +161,8 @@ func _snap_camera() -> void:
 func _process(dt: float) -> void:
 	var p := car.get_global_transform_interpolated().origin
 	p.y = 0
-	var v := Car.dir(car.vel_angle) * car.speed
+	# à l'arrêt en pause, la caméra se recentre au lieu d'anticiper
+	var v := Car.dir(car.vel_angle) * (0.0 if state == PAUSE else car.speed)
 	var want := p + Vector3(v.x, 0, v.y) * 0.22
 	_focus = _focus.lerp(want, 1.0 - exp(-7.0 * dt))
 	_yaw = lerp_angle(_yaw, car.vel_angle + PI if cfg.suivre else 0.0, 1.0 - exp(-3.5 * dt))
@@ -239,7 +243,9 @@ func _ui() -> void:
 	_label(46, left).text = "MINI DRIFT"
 	var help := _label(22, left)
 	help.add_theme_constant_override("outline_size", 0)
-	help.text = "La voiture accélère toute seule.\nPouce gauche : direction.\nPouce droit : tiens DRIFT en tournant,\npuis lâche pour déclencher le turbo.\nPlus c'est long, plus il est puissant."
+	help.text = "La voiture accélère toute seule.\nPouce gauche : tourne le volant.\nPouce droit : tiens DRIFT en tournant,\npuis lâche pour déclencher le turbo.\nPlus c'est long, plus il est puissant."
+	_slider(left, "hauteur", "Hauteur volant", 0.4, 0.75, 0.01)
+	_slider(left, "volant", "Angle volant", 40, 130, 5)
 	_resume = _button("Reprendre", Color("2f9e5b"), func(): _set_state(RACE if count <= 0.0 else COUNT))
 	left.add_child(_resume)
 	left.add_child(_button("Nouvelle course", Color("f57c1f"), start_race))
@@ -253,7 +259,7 @@ func _ui() -> void:
 	_slider(right, "glisse", "Glisse", 0.5, 2.0, 0.1)
 	_slider(right, "zoom", "Recul caméra", 0.6, 1.6, 0.1)
 	_check(right, "suivre", "Caméra derrière la voiture")
-	_check(right, "fleches", "Diriger avec deux flèches")
+	_check(right, "boutons", "Deux flèches au lieu du volant")
 	_check(right, "son", "Son")
 	right.add_child(_button("Réglages d'origine", Color(0.3, 0.3, 0.38), func():
 		cfg = DEFAULTS.duplicate()
@@ -264,6 +270,9 @@ func _ui() -> void:
 				_sliders[k].button_pressed = cfg[k]
 		_apply_cfg()))
 	_set_state(MENU)
+
+static func _num(x: float, st: float) -> String:
+	return ("%.2f" if st < 0.1 else ("%.1f" if st < 5 else "%.0f")) % x
 
 func _slider(p: Node, key: String, title: String, lo: float, hi: float, st: float) -> void:
 	var h := HBoxContainer.new()
@@ -295,10 +304,10 @@ func _slider(p: Node, key: String, title: String, lo: float, hi: float, st: floa
 	h.add_child(s)
 	var v := _label(24, h)
 	v.add_theme_constant_override("outline_size", 0)
-	v.text = "%.1f" % cfg[key]
+	v.text = _num(cfg[key], st)
 	s.value_changed.connect(func(x):
 		cfg[key] = x
-		v.text = "%.1f" % x
+		v.text = _num(x, st)
 		_apply_cfg())
 	_sliders[key] = s
 
@@ -323,7 +332,9 @@ func _apply_cfg() -> void:
 	car.top_speed = cfg.vitesse
 	car.turn_rate = cfg.direction
 	car.slide = cfg.glisse
-	pads.buttons = cfg.fleches
+	pads.buttons = cfg.boutons
+	pads.height = cfg.hauteur
+	pads.lock = cfg.volant
 	_save()
 
 func _load() -> void:

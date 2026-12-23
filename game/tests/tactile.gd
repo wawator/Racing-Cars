@@ -28,6 +28,10 @@ func finger(i: int, p: Vector2, down: bool) -> void:
 	e.pressed = down
 	Input.parse_input_event(e)
 
+## point du volant, en degrés à partir du bas à droite
+func on_wheel(deg: float) -> Vector2:
+	return root.get_final_transform() * (main.pads.wheel_center() + Vector2.from_angle(deg_to_rad(40 + deg)) * Pads.RADIUS)
+
 func drag(i: int, p: Vector2) -> void:
 	var e := InputEventScreenDrag.new()
 	e.index = i
@@ -61,10 +65,13 @@ func _go() -> void:
 	main.count = 0.01
 	await ticks(60)
 	check("la course démarre et la voiture avance seule", main.state == 2 and main.car.speed > 3)
+	check("volant dans la moitié haute-milieu de l'écran", main.pads.wheel_center().y < main.pads.size.y * .62)
 	var h0: float = main.car.heading
-	finger(0, at(.2, .7), true); await ticks(2)
-	drag(0, at(.2, .7) - Vector2(root.size.x * .09, 0)); await ticks(15)
-	check("pouce gauche vers la gauche : la voiture tourne à gauche", main.pads.steer() < -.8 and wrapf(main.car.heading - h0, -PI, PI) > 0.02)
+	finger(0, on_wheel(0), true); await ticks(2)
+	check("poser le pouce ne braque pas", main.pads.steer() == 0.0)
+	for k in 10: drag(0, on_wheel(-8.0 * (k + 1)))
+	await ticks(15)
+	check("volant tourné à gauche : la voiture tourne à gauche", main.pads.steer() < -.95 and wrapf(main.car.heading - h0, -PI, PI) > 0.02)
 	main.car.place(10); main.car.speed = 17.0
 	finger(1, at(.9, .7), true); await ticks(50)
 	check("les deux pouces ensemble : drift", main.car.drifting)
@@ -73,18 +80,20 @@ func _go() -> void:
 	main.car.level = 2
 	finger(1, at(.9, .7), false); await ticks(3)
 	check("lâcher DRIFT déclenche le turbo", main.car.boost > 0.0 and not main.car.drifting)
-	drag(0, at(.35, .7)); await ticks(3)
-	check("inverser vers la droite", main.pads.steer() > .8)
-	finger(0, at(.35, .7), false); await ticks(3)
-	check("pouce levé : direction neutre", main.pads.steer() == 0.0)
-	main._sliders.fleches.button_pressed = true
+	for k in 10: drag(0, on_wheel(-80 + 11.0 * (k + 1)))
+	await ticks(3)
+	check("braquage partiel à droite, précis", main.pads.steer() > .3 and main.pads.steer() < .6)
+	await shot("volant-droite")
+	finger(0, on_wheel(30), false); await ticks(40)
+	check("pouce levé : le volant revient au centre", main.pads.steer() == 0.0)
+	main._sliders.boutons.button_pressed = true
 	finger(0, at(.1, .8), true); await ticks(3)
 	check("flèche gauche", main.pads.steer() == -1.0)
 	drag(0, at(.25, .8)); await ticks(3)
 	check("flèche droite", main.pads.steer() == 1.0)
 	await shot("tactile-fleches")
 	finger(0, at(.25, .8), false); await ticks(2)
-	main._sliders.fleches.button_pressed = false
+	main._sliders.boutons.button_pressed = false
 	finger(0, center(main._pause), true); await ticks(3)
 	finger(0, center(main._pause), false); await ticks(3)
 	check("bouton pause", main.state == 3 and not main.pads.drift())

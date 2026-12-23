@@ -16,6 +16,8 @@ var respawns := 0
 var frame := 0
 var max_slip := 0.0
 var ok := true
+var low := 0.0
+var high := 1.0
 
 class Bot extends Pads:
 	var s := 0.0
@@ -85,6 +87,9 @@ func _tick() -> void:
 	cv /= 8.0
 	main.pads.d = drift_on and (cv > 0.045 if not c.drifting else cv > 0.025)
 	max_slip = maxf(max_slip, absf(c.slip()) if c.drifting else 0.0)
+	var y: float = main.cam.unproject_position(c.global_position).y / root.get_visible_rect().size.y
+	low = maxf(low, y)
+	high = minf(high, y)
 	if c.wrong_time > 1.59: respawns += 1
 	if absf(c.lateral) > Track.WALL: ok = false; print("ECHEC : hors barrières")
 	if main.lap != last_lap:
@@ -98,6 +103,8 @@ func _tick() -> void:
 	if laps.size() >= 3 or t > 120.0:
 		print("drift %s : tours %s" % [drift_on, laps.map(func(x): return "%.2f" % x)])
 		print("turbos par palier %s, chocs %d, remises en piste %d, glisse max %d°" % [boosts, bumps, respawns, rad_to_deg(max_slip)])
+		print("voiture à l'écran entre %d%% et %d%% de la hauteur" % [high * 100, low * 100])
+		if low > 0.88: ok = false; print("ECHEC : voiture trop près du bord bas")
 		if laps.size() < 3: ok = false; print("ECHEC : 3 tours non bouclés en 120 s")
 		print("RESULTAT : " + ("OK" if ok else "ECHEC"))
 		quit(0 if ok else 1)
