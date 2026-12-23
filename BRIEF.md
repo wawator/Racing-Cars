@@ -42,6 +42,9 @@ Point à soigner : des critiques reprochent au jeu une physique et des adversair
 | Muscle car | ●●● | ●○○ | ●●● | Grosse glisse |
 | Kart | ●●● | ●●○ | ●●○ | Experts |
 
+Premières fiches (à valider) : [citadine](concept/voitures/1-citadine.jpg), [buggy](concept/voitures/2-buggy.jpg), [muscle car](concept/voitures/3-muscle-car.jpg), [kart](concept/voitures/4-kart.jpg).
+Citadine et muscle car : encore trop proches de modèles réels, à redessiner.
+
 ## Personnalisation 💡
 - Visuel : peinture, jantes, ailerons, stickers, fumée, traces de pneus
 - Performance : moteur, pneus, turbo
