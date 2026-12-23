@@ -1,0 +1,72 @@
+# Brief : jeu de petites voitures (v0.1)
+
+Statut : **en préparation, aucun développement lancé.**
+✅ = décidé par toi · 💡 = proposition à valider
+
+## En une phrase
+Des courses nerveuses de voitures miniatures, vues d'en haut, dans des décors du quotidien devenus gigantesques, où bien drifter fait gagner.
+
+## Décisions
+- ✅ Jeu Android, installé par APK
+- ✅ Moteur : Godot 4
+- ✅ Petites voitures personnalisables, drift stylé, prise en main simple selon les modèles
+- ✅ Inspiration principale : Mini Motor Racing
+
+## Inspiration : ce qu'on garde, ce qu'on change
+| Mini Motor Racing | Notre jeu 💡 |
+|---|---|
+| Vue d'en haut / isométrique | Gardé, avec une caméra qui suit la voiture et se rapproche au départ et sur les sauts |
+| Voitures améliorables | Gardé, plus une vraie personnalisation visuelle |
+| Boost | Gardé, mais il se recharge en driftant |
+| Carrière, circuits, météo variable | Gardé, en commençant petit |
+| Plusieurs schémas de commandes | Gardé : volant ou boutons |
+| Circuits miniatures | Différence : la voiture fait 5 cm dans une vraie cuisine, un vrai jardin |
+
+On s'inspire du genre. Nom, voitures, circuits, images et sons seront originaux.
+
+Point à soigner : des critiques reprochent au jeu une physique et des adversaires frustrants. Chez nous, être percuté ne doit pas ruiner une course.
+
+## Conduite 💡
+- Téléphone à l'horizontale, accélération automatique
+- Pouce gauche : direction. Pouce droit : drift et turbo
+- Drift en 3 paliers de charge, visibles à la couleur de la fumée
+- Aide à la conduite réglable ; remise en piste rapide
+
+| Voiture | Vitesse | Adhérence | Drift | Pour qui |
+|---|---|---|---|---|
+| Citadine | ●●○ | ●●● | ●○○ | Débuter |
+| Buggy | ●●○ | ●●○ | ●●○ | Sauts et terre |
+| Muscle car | ●●● | ●○○ | ●●● | Grosse glisse |
+| Kart | ●●● | ●●○ | ●●○ | Experts |
+
+## Personnalisation 💡
+- Visuel : peinture, jantes, ailerons, stickers, fumée, traces de pneus
+- Performance : moteur, pneus, turbo
+- Tout se gagne en jouant
+
+## Décors 💡
+1. **Cuisine** : farine glissante, flaques, planche à découper en pont, grille-pain qui propulse
+2. **Chambre d'enfant** : rails, briques, tunnel sous le lit
+3. **Jardin** : herbe haute, terre, arrosage qui sert de pluie
+4. **Garage** : huile, outils, câbles
+
+## Storyboard 💡
+1. **Ouverture** : une cuisine normale ; la caméra plonge vers le plan de travail, jusqu'à une minuscule voiture
+2. **Garage** : la voiture tourne sur un couvercle de bocal, on change peinture et jantes
+3. **Départ** : 4 voitures derrière une ligne de farine, le minuteur du four fait le compte à rebours
+4. **Drift** : virage autour d'une tasse géante, la fumée change de couleur
+5. **Turbo** : la charge est lâchée, dépassement
+6. **Saut** : le grille-pain éjecte la voiture, ralenti bref
+7. **Arrivée** : podium sur des boîtes de conserve, pièces gagnées, retour au garage
+
+## Premier prototype 💡
+1 voiture, 1 circuit de cuisine, commandes tactiles, drift et turbo, chrono. Ni adversaires, ni garage.
+But : vérifier que conduire est amusant avant de produire le reste.
+
+## À trancher
+- Style visuel : jouet réaliste, cartoon ou low-poly
+- Premier décor (proposé : cuisine)
+- Projet perso ou publication Play Store
+- Modèle de téléphone pour les tests
+- Multijoueur : à écarter de la première version ?
+- Nom du jeu
