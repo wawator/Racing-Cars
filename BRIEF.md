@@ -1,6 +1,6 @@
 # Brief : jeu de petites voitures (v0.4)
 
-Statut : **prototype de conduite 0.2 à tester** (voir `game/`).
+Statut : **prototype de conduite 0.3 à tester** (voir `game/`).
 ✅ = décidé par toi · 💡 = proposition à valider
 
 ## En une phrase
@@ -33,9 +33,9 @@ Point à soigner : des critiques reprochent au jeu une physique et des adversair
 
 ## Conduite
 - ✅ Téléphone à l'horizontale, accélération automatique
-- ✅ Pouce gauche : un volant à tourner, haut placé (la barre coulissante est abandonnée). Pouce droit : drift
+- ✅ Pouce gauche : un volant blanc translucide et discret ; il suffit de pousser le pouce à gauche ou à droite. Pouce droit : drift
 - ✅ Caméra derrière la voiture
-- ✅ Réglages choisis à l'essai : vitesse 20, direction 1,5, glisse 1,5, recul caméra 1,2
+- ✅ Réglages choisis à l'essai : vitesse 20, direction 2,0, glisse 1,5, recul caméra 1,2
 - 💡 Drift en 3 paliers de charge, visibles à la couleur de la fumée ; le turbo part quand on lâche
 - 💡 Remise en piste automatique
 

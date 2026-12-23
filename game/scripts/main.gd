@@ -3,8 +3,8 @@ extends Node3D
 
 enum { MENU, COUNT, RACE, PAUSE }
 const SAVE := "user://reglages.cfg"
-const DEFAULTS := {"vitesse": 20.0, "direction": 1.5, "glisse": 1.5, "zoom": 1.2, "suivre": true, "boutons": false,
-	"hauteur": 0.56, "volant": 75.0, "son": true}
+const DEFAULTS := {"vitesse": 20.0, "direction": 2.0, "glisse": 1.5, "zoom": 1.2, "suivre": true, "boutons": false,
+	"commandes_y": 0.7, "course_pouce": 100.0, "son": true}
 
 var cfg := DEFAULTS.duplicate()
 var best := 0.0
@@ -243,9 +243,9 @@ func _ui() -> void:
 	_label(46, left).text = "MINI DRIFT"
 	var help := _label(22, left)
 	help.add_theme_constant_override("outline_size", 0)
-	help.text = "La voiture accélère toute seule.\nPouce gauche : tourne le volant.\nPouce droit : tiens DRIFT en tournant,\npuis lâche pour déclencher le turbo.\nPlus c'est long, plus il est puissant."
-	_slider(left, "hauteur", "Hauteur volant", 0.4, 0.75, 0.01)
-	_slider(left, "volant", "Angle volant", 40, 130, 5)
+	help.text = "La voiture accélère toute seule.\nPouce gauche : pousse à gauche ou à droite.\nPouce droit : tiens DRIFT en tournant,\npuis lâche pour déclencher le turbo.\nPlus c'est long, plus il est puissant."
+	_slider(left, "commandes_y", "Position volant", 0.4, 0.8, 0.01)
+	_slider(left, "course_pouce", "Course du pouce", 50, 180, 5)
 	_resume = _button("Reprendre", Color("2f9e5b"), func(): _set_state(RACE if count <= 0.0 else COUNT))
 	left.add_child(_resume)
 	left.add_child(_button("Nouvelle course", Color("f57c1f"), start_race))
@@ -333,8 +333,8 @@ func _apply_cfg() -> void:
 	car.turn_rate = cfg.direction
 	car.slide = cfg.glisse
 	pads.buttons = cfg.boutons
-	pads.height = cfg.hauteur
-	pads.lock = cfg.volant
+	pads.height = cfg.commandes_y
+	pads.reach = cfg.course_pouce
 	_save()
 
 func _load() -> void:

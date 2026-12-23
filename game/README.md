@@ -1,4 +1,4 @@
-# Mini Drift, prototype 0.2
+# Mini Drift, prototype 0.3
 
 Contre-la-montre, une voiture, un circuit de cuisine. Godot 4.7.2, tout est dessiné et sonorisé par le code.
 
