@@ -1,4 +1,4 @@
-# Brief : jeu de petites voitures (v0.2)
+# Brief : jeu de petites voitures (v0.3)
 
 Statut : **en préparation, aucun développement lancé.**
 ✅ = décidé par toi · 💡 = proposition à valider
@@ -12,6 +12,7 @@ Des courses nerveuses de voitures miniatures, vues d'en haut, dans des décors d
 - ✅ Petites voitures personnalisables, drift stylé, prise en main simple selon les modèles
 - ✅ Inspiration principale : Mini Motor Racing
 - ✅ Style visuel : **cartoon coloré** ([image de référence](concept/styles/2-cartoon.jpg))
+- ✅ Un petit pilote casqué, personnalisable lui aussi (visible dans le kart et le buggy ; 💡 vitres teintées pour les autres)
 - 💡 Caméra plus haute, comme sur [l'essai low-poly](concept/styles/3-low-poly.jpg), et décor allégé pour rester lisible sur téléphone
 - 💡 Voitures au dessin original, sans ressemblance avec de vrais modèles
 
@@ -47,6 +48,7 @@ Citadine et muscle car redessinées pour s'éloigner des modèles réels.
 
 ## Personnalisation 💡
 - Visuel : peinture, jantes, ailerons, stickers, fumée, traces de pneus
+- Pilote : casque, visière, combinaison
 - Performance : moteur, pneus, turbo
 - Tout se gagne en jouant
 
@@ -57,13 +59,15 @@ Citadine et muscle car redessinées pour s'éloigner des modèles réels.
 4. **Garage** : huile, outils, câbles
 
 ## Storyboard 💡
-1. **Ouverture** : une cuisine normale ; la caméra plonge vers le plan de travail, jusqu'à une minuscule voiture
-2. **Garage** : la voiture tourne sur un couvercle de bocal, on change peinture et jantes
-3. **Départ** : 4 voitures derrière une ligne de farine, le minuteur du four fait le compte à rebours
-4. **Drift** : virage autour d'une tasse géante, la fumée change de couleur
-5. **Turbo** : la charge est lâchée, dépassement
-6. **Saut** : le grille-pain éjecte la voiture, ralenti bref
-7. **Arrivée** : podium sur des boîtes de conserve, pièces gagnées, retour au garage
+1. **[Ouverture](concept/storyboard/1-ouverture.jpg)** : une cuisine normale ; la caméra plonge vers le plan de travail, jusqu'à une minuscule voiture
+2. **[Garage](concept/storyboard/2-garage.jpg)** : la voiture tourne sur un couvercle de bocal, on change peinture et jantes
+3. **[Départ](concept/storyboard/3-depart.jpg)** : 4 voitures derrière une ligne de farine, le minuteur du four fait le compte à rebours
+4. **[Drift](concept/storyboard/4-drift.jpg)** : virage autour d'une tasse géante, la fumée change de couleur
+5. **[Turbo](concept/storyboard/5-turbo.jpg)** : la charge est lâchée, dépassement
+6. **[Saut](concept/storyboard/6-saut.jpg)** : le grille-pain éjecte la voiture, ralenti bref
+7. **[Arrivée](concept/storyboard/7-arrivee.jpg)** : podium sur des boîtes de conserve, pièces gagnées, retour au garage
+
+Détails à ne pas reprendre dans le jeu : chiffres faux sur le minuteur (3), muscle car à contresens (5), fils bizarres dans le grille-pain (6). Visage du pilote visible en 6, visière opaque ailleurs : à choisir.
 
 ## Premier prototype 💡
 1 voiture, 1 circuit de cuisine, commandes tactiles, drift et turbo, chrono. Ni adversaires, ni garage.
