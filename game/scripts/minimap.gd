@@ -25,4 +25,4 @@ func _draw() -> void:
 		if cars[i].visible:
 			var p := _at(cars[i].pos)
 			draw_circle(p, 9 if i == 0 else 7, Color.WHITE)
-			draw_circle(p, 7 if i == 0 else 5, Models.COLORS[cars[i].kind])
+			draw_circle(p, 7 if i == 0 else 5, Models.paint_of(cars[i].look))

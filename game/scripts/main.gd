@@ -1,9 +1,8 @@
 extends Node3D
 ## Course en 3 tours (robots ou amis en Wi-Fi), contre-la-montre, menu de réglages.
 
-enum { MENU, COUNT, RACE, PAUSE, FINISH, LOBBY }
+enum { MENU, COUNT, RACE, PAUSE, FINISH, LOBBY, GARAGE }
 const LAPS := 3
-const RIVALS := ["muscle", "buggy", "kart"]
 const LEVELS := ["FACILE", "NORMAL", "DIFFICILE"]
 const PACE := [0.86, 0.94, 0.965]      # vitesse des adversaires / vitesse du joueur
 const SAVE := "user://reglages.cfg"
@@ -12,6 +11,9 @@ const DEFAULTS := {"vitesse": 20.0, "direction": 2.0, "glisse": 1.5, "zoom": 1.2
 
 var cfg := DEFAULTS.duplicate()
 var best := 0.0
+var garage := {}                  # apparence enregistrée de chaque voiture
+var chosen := "citadine"
+var base_speed := 20.0
 var state := MENU
 var track: Track
 var car: Car
@@ -44,6 +46,10 @@ var _title: Label
 var _again: Button
 var _wait: Label
 var _wifi: Button
+var _garage: GarageUi
+var _garage_btn: Button
+var _orbit := 0.6
+var _touching := 0.0
 var _lobby: PanelContainer
 var _lobby_title: Label
 var _lobby_note: Label
@@ -70,9 +76,8 @@ func _ready() -> void:
 	add_child(car)
 	cars.append(car)
 	ais.append(Ai.new(car))
-	for i in RIVALS.size():
+	for i in 3:
 		var c := Car.new()
-		c.kind = RIVALS[i]
 		c.track = track
 		add_child(c)
 		cars.append(c)
@@ -133,9 +138,11 @@ func _grid() -> void:
 	var order: Array[Car] = [car]
 	if not solo:
 		order = [cars[1], cars[2], cars[3], car]
+	var rivals := ["muscle", "buggy", "kart", "citadine"]
+	rivals.erase(chosen)
 	for i in 4:
 		cars[i].remote = false
-		cars[i].set_kind("citadine" if i == 0 else RIVALS[i - 1])
+		cars[i].set_look(garage[chosen] if i == 0 else Models.clean({"kind": rivals[i - 1]}))
 		cars[i].set_label("toi" if i == 0 else Models.NAMES[cars[i].kind], false)
 	_apply_cfg()
 	_line_up(order)
@@ -180,11 +187,12 @@ func _net_race(roster: Array, speed: float, _n: int) -> void:
 		if e.peer != me or e.robot:
 			c = cars[next]
 			next += 1
-		c.set_kind(e.kind)
+		c.set_look(Models.clean(e.look))
 		c.remote = e.peer != me
 		c.set_label("toi" if c == car else str(e.name), c != car and not e.robot)
-		c.top_speed = speed
 		order.append(c)
+	base_speed = speed
+	_apply_cfg()
 	net.cars_by_slot = order
 	_line_up(order)
 	_countdown()
@@ -204,6 +212,7 @@ func _net_send() -> void:
 func _open_lobby(clear := true) -> void:
 	if clear:
 		_lobby_note.text = "Tous les téléphones doivent être sur le même Wi-Fi."
+	net.my_look = garage[chosen]
 	net.search(not net.active)
 	if state != MENU:
 		solo = false
@@ -261,6 +270,8 @@ func _set_state(s: int) -> void:
 	_panel.visible = menu
 	_results.visible = s == FINISH
 	_lobby.visible = s == LOBBY
+	_garage.visible = s == GARAGE
+	_garage_btn.visible = s == MENU
 	_wifi.visible = s == MENU
 	_again.visible = not net.active or net.hosting
 	_again.text = "Rejouer" if not net.active else "Relancer pour tout le monde"
@@ -319,7 +330,7 @@ func _race(dt: float) -> void:
 			if i > 0:
 				var gap := (lead - c.progress) * Track.STEP
 				var spread: float = [0.0, 0.015, 0.0, -0.015][i]
-				c.top_speed = car.top_speed * (PACE[cfg.niveau] + spread + clampf(gap / 45.0, -1, 1) * 0.05)
+				c.top_speed = base_speed * (PACE[cfg.niveau] + spread + clampf(gap / 45.0, -1, 1) * 0.05)
 			ais[i].think(race_time, field)
 			c.step(dt, ais[i].steer, ais[i].drift)
 		if c.wrong_time > 1.6:
@@ -408,7 +419,40 @@ func _snap_camera() -> void:
 	_focus = Vector3(car.pos.x, 0, car.pos.y)
 	_yaw = car.vel_angle + PI if cfg.suivre else 0.0
 
+func open_garage() -> void:
+	solo = true
+	_grid()
+	_orbit = _yaw + 2.6
+	_set_state(GARAGE)
+	_garage.refresh()
+
+## Appelé par le garage à chaque changement.
+func set_look(l: Dictionary) -> void:
+	chosen = l.kind
+	garage[chosen] = Models.clean(l)
+	car.set_look(garage[chosen])
+	_apply_cfg()
+
+func _unhandled_input(e: InputEvent) -> void:
+	if state == GARAGE and (e is InputEventScreenDrag or (e is InputEventMouseMotion and e.button_mask & 1 and not DisplayServer.is_touchscreen_available())):
+		_orbit -= e.relative.x * 0.008
+		_touching = 2.0
+
+func _garage_view(dt: float) -> void:
+	_touching = maxf(_touching - dt, 0.0)
+	if _touching == 0.0:
+		_orbit += dt * 0.35
+	var p := car.position + Vector3(0, 1.0, 0)
+	cam.fov = 34.0
+	cam.h_offset = 2.1       # la voiture à gauche, les choix à droite
+	cam.position = p + Vector3(0, 3.0, 9.5).rotated(Vector3.UP, _orbit)
+	cam.look_at(p)
+
 func _process(dt: float) -> void:
+	if state == GARAGE:
+		_garage_view(dt)
+		return
+	cam.h_offset = 0.0
 	var p := car.get_global_transform_interpolated().origin
 	p.y = 0
 	# à l'arrêt en pause, la caméra se recentre au lieu d'anticiper
@@ -561,6 +605,10 @@ func _ui() -> void:
 		else: _to_menu())
 	lv.add_child(_lobby_back)
 
+	_garage = GarageUi.new()
+	_garage.main = self
+	ui.add_child(_garage)
+
 	_panel = PanelContainer.new()
 	_panel.add_theme_stylebox_override("panel", _style(Color(0.12, 0.11, 0.17, 0.93), 30))
 	ui.add_child(_panel)
@@ -584,6 +632,8 @@ func _ui() -> void:
 	_resume = _button("Reprendre", Color("2f9e5b"), func(): _set_state(RACE if count <= 0.0 else COUNT))
 	left.add_child(_resume)
 	left.add_child(_button("Course : 3 tours, 3 adversaires", Color("f57c1f"), start_race.bind(false)))
+	_garage_btn = _button("Garage", Color("8a4fd0"), open_garage)
+	left.add_child(_garage_btn)
 	_wifi = _button("Jouer en Wi-Fi", Color("2f9e5b"), func(): _open_lobby())
 	left.add_child(_wifi)
 	left.add_child(_button("Contre-la-montre", Color("2f7fb8"), start_race.bind(true)))
@@ -673,9 +723,13 @@ func _check(p: Node, key: String, title: String) -> void:
 
 func _apply_cfg() -> void:
 	if not net.active:
-		car.top_speed = cfg.vitesse
-	car.turn_rate = cfg.direction
-	car.slide = cfg.glisse
+		base_speed = cfg.vitesse
+	var st: Dictionary = Models.STATS[car.kind]
+	car.top_speed = base_speed * st.speed
+	car.turn_rate = cfg.direction * st.turn
+	car.slide = cfg.glisse * st.slide
+	car.gain = st.gain
+	car.dirt = st.dirt
 	for i in range(1, cars.size()):
 		cars[i].turn_rate = 2.0
 		cars[i].slide = 1.4
@@ -686,8 +740,14 @@ func _apply_cfg() -> void:
 	_save()
 
 func _load() -> void:
+	for k in Models.KINDS:
+		garage[k] = Models.clean({"kind": k})
 	var f := ConfigFile.new()
 	if f.load(SAVE) == OK:
+		for k in Models.KINDS:
+			garage[k] = Models.clean(f.get_value("garage", k, garage[k]))
+			garage[k].kind = k
+		chosen = Models.clean({"kind": f.get_value("garage", "choix", "citadine")}).kind
 		best = f.get_value("jeu", "record", 0.0)
 		for k in DEFAULTS:
 			cfg[k] = f.get_value("reglages", k, DEFAULTS[k])
@@ -695,6 +755,9 @@ func _load() -> void:
 func _save() -> void:
 	var f := ConfigFile.new()
 	f.set_value("jeu", "record", best)
+	f.set_value("garage", "choix", chosen)
+	for k in garage:
+		f.set_value("garage", k, garage[k])
 	for k in cfg:
 		f.set_value("reglages", k, cfg[k])
 	f.save(SAVE)
@@ -703,7 +766,7 @@ func _notification(what: int) -> void:
 	if what == NOTIFICATION_WM_GO_BACK_REQUEST:
 		if state == RACE or state == COUNT:
 			_set_state(PAUSE)
-		elif state == FINISH or state == LOBBY:
+		elif state == FINISH or state == LOBBY or state == GARAGE:
 			_to_menu()
 		else:
 			get_tree().quit()

@@ -21,7 +21,11 @@ var top_speed := 18.0
 var turn_rate := 1.9
 var slide := 1.0            # 1 = normal, plus haut = glisse davantage
 
+var gain := 1.0             # vitesse de charge du turbo en drift
+var dirt := 0.6             # part de vitesse gardée au bord de la piste
+
 var kind := "citadine"
+var look := Models.LOOK.duplicate()
 var track: Track
 var progress := 0.0        # avancée totale, en pas de circuit (tours compris)
 var finish_time := -1.0
@@ -102,7 +106,7 @@ func step(dt: float, steer_in: float, drift_in: bool) -> void:
 				boost = maxf(boost, BOOST_TIMES[l])
 				boosted.emit(l)
 		else:
-			charge += dt * clampf(absf(slip()) / 0.45, 0.35, 1.25)
+			charge += dt * gain * clampf(absf(slip()) / 0.45, 0.35, 1.25)
 			var nl := 0
 			for t in LEVEL_TIMES:
 				if charge >= t:
@@ -123,7 +127,7 @@ func step(dt: float, steer_in: float, drift_in: bool) -> void:
 		boost -= dt
 		target *= 1.38
 	elif off:
-		target *= 0.6
+		target *= dirt
 	if drifting:
 		target *= 0.94
 	var rate := 12.0
@@ -278,15 +282,17 @@ func _apply(dt: float) -> void:
 			_skid.set_instance_transform(_skid_i, t)
 			_skid_i = (_skid_i + 1) % _skid.instance_count
 
-func set_kind(k: String) -> void:
-	if k == kind:
+func set_look(l: Dictionary) -> void:
+	if l == look:
 		return
-	kind = k
+	look = l.duplicate()
+	kind = look.kind
 	_body.free()
 	for w in _wheels:
 		w.free()
 	_wheels.clear()
 	_build()
+	_apply(0.0)
 
 func _ready() -> void:
 	_build()
@@ -309,19 +315,15 @@ func set_label(t: String, shown: bool) -> void:
 func _build() -> void:
 	_body = Node3D.new()
 	add_child(_body)
-	var dark := Models.mat(Color("23252c"), 0.8)
-	var rim := Models.mat(Color("f3e6c8") if kind == "citadine" else Color("c3c8d0"), 0.4)
-	for w in Models.build(kind, _body):
+	look.kind = kind
+	for w in Models.build(look, _body):
 		var piv := Node3D.new()
 		piv.position = w[0]
 		piv.set_meta("r", w[1])
 		add_child(piv)
 		var hub := Node3D.new()
 		piv.add_child(hub)
-		var d: float = w[1] * 2.0
-		Models.part(hub, Models.cyl(), dark, Vector3.ZERO, Vector3(d, w[2], d), Vector3(0, 0, PI / 2))
-		Models.part(hub, Models.cyl(), rim, Vector3.ZERO, Vector3(d * 0.6, w[2] * 1.06, d * 0.6), Vector3(0, 0, PI / 2))
-		Models.part(hub, Models.rounded(), dark, Vector3.ZERO, Vector3(w[2] * 1.12, d * 0.13, d * 0.42))
+		Models.wheel(hub, w[1], w[2], look)
 		_wheels.append(piv)
 
 # ---------------------------------------------------------------- fumée

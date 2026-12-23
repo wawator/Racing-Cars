@@ -6,6 +6,42 @@ extends RefCounted
 const NAMES := {"citadine": "Citadine", "buggy": "Buggy", "muscle": "Muscle car", "kart": "Kart"}
 const COLORS := {"citadine": Color("f57c1f"), "buggy": Color("7cc62f"), "muscle": Color("7b3fc4"), "kart": Color("e5322d")}
 
+## Garage. L'indice 0 est toujours « d'origine ».
+const KINDS := ["citadine", "buggy", "muscle", "kart"]
+const PAINTS := [Color.WHITE, Color("e5322d"), Color("f57c1f"), Color("ffc21f"), Color("5fbf3a"), Color("22b8a6"),
+	Color("2f86e0"), Color("7b3fc4"), Color("f06fa8"), Color("f4f2ec"), Color("2b2d36")]
+const HELMETS := {"citadine": Color("f4f2ec"), "buggy": Color("55b82e"), "muscle": Color("f4f2ec"), "kart": Color("ffc21f")}
+const RIMS := ["Origine", "Étoile", "Pleine", "Or"]
+const WINGS := ["Origine", "Sport", "Géant"]
+const LOOK := {"kind": "citadine", "paint": 0, "rim": 0, "wing": 0, "helmet": 0, "open": false}
+## Caractère de chaque voiture, en multiples des réglages du joueur.
+const STATS := {
+	"citadine": {"speed": 1.0, "turn": 1.0, "slide": 1.0, "gain": 1.0, "dirt": 0.6, "dots": [2, 3, 1], "txt": "Facile et stable, idéale pour débuter"},
+	"buggy": {"speed": 1.0, "turn": 1.03, "slide": 1.08, "gain": 1.15, "dirt": 0.85, "dots": [2, 2, 2], "txt": "Ralentit à peine quand il mord le bord de la piste"},
+	"muscle": {"speed": 1.05, "turn": 0.98, "slide": 1.18, "gain": 1.4, "dirt": 0.55, "dots": [3, 1, 3], "txt": "Grosse glisse, turbo très rapide à charger"},
+	"kart": {"speed": 1.035, "turn": 1.05, "slide": 1.04, "gain": 1.1, "dirt": 0.45, "dots": [3, 2, 2], "txt": "Vif et rapide, mais ne pardonne pas les écarts"},
+}
+
+## Nettoie une apparence lue dans un fichier ou reçue d'un autre téléphone.
+static func clean(l) -> Dictionary:
+	var o := LOOK.duplicate()
+	if not l is Dictionary:
+		return o
+	if l.get("kind") in KINDS:
+		o.kind = l.kind
+	for k: String in {"paint": PAINTS, "rim": RIMS, "wing": WINGS, "helmet": PAINTS}:
+		var n: int = {"paint": PAINTS, "rim": RIMS, "wing": WINGS, "helmet": PAINTS}[k].size()
+		if l.get(k) is int:
+			o[k] = clampi(l[k], 0, n - 1)
+	o.open = l.get("open") is bool and l.open
+	return o
+
+static func paint_of(l: Dictionary) -> Color:
+	return COLORS[l.kind] if l.paint == 0 else PAINTS[l.paint]
+
+static func helmet_of(l: Dictionary) -> Color:
+	return HELMETS[l.kind] if l.helmet == 0 else PAINTS[l.helmet]
+
 static var _round: ArrayMesh
 static var _ball: SphereMesh
 static var _cyl: CylinderMesh
@@ -91,15 +127,67 @@ static func pilot(body: Node3D, p: Vector3, helmet: Color, s := 1.0) -> void:
 	for x: float in [-1.0, 1.0]:
 		part(body, ball(), white, p + Vector3(x * 0.24, 0.05, 0.2) * s, Vector3(0.16, 0.16, 0.42) * s)
 
-static func build(kind: String, body: Node3D) -> Array:
-	match kind:
-		"buggy": return _buggy(body)
-		"muscle": return _muscle(body)
-		"kart": return _kart(body)
-	return _citadine(body)
+static func build(l: Dictionary, body: Node3D) -> Array:
+	var paint := mat(paint_of(l), 0.28)
+	match l.kind:
+		"buggy":
+			_wing(body, paint, l.wing, 1.05, -1.0, 1.55)
+			return _buggy(body, paint, l)
+		"muscle":
+			_wing(body, paint, l.wing, 1.0, -1.2, 1.6)
+			return _muscle(body, paint, l)
+		"kart":
+			_wing(body, paint, l.wing, 0.7, -1.22, 1.35)
+			return _kart(body, paint, l)
+	_wing(body, paint, l.wing, 0.95, -1.12, 1.45)
+	return _citadine(body, paint, l)
 
-static func _citadine(b: Node3D) -> Array:
-	var orange := mat(COLORS.citadine)
+## Aileron : `y` et `z` sont le point d'attache à l'arrière.
+static func _wing(b: Node3D, paint: Material, w: int, y: float, z: float, width: float) -> void:
+	if w == 0:
+		return
+	var dark := mat(Color("23252c"), 0.5)
+	var h := 0.42 if w == 1 else 0.72
+	var deep := 0.42 if w == 1 else 0.6
+	width *= 1.0 if w == 1 else 1.2
+	for s: float in [-1.0, 1.0]:
+		bar(b, dark, Vector3(s * width * 0.28, y - 0.25, z + 0.12), Vector3(s * width * 0.28, y + h, z), 0.05)
+		part(b, rounded(), dark if w == 2 else paint, Vector3(s * width * 0.5, y + h, z), Vector3(0.07, 0.34, deep * 1.15))
+	part(b, rounded(), paint, Vector3(0, y + h, z), Vector3(width, 0.09, deep), Vector3(0.16, 0, 0))
+	if w == 2:
+		part(b, rounded(), dark, Vector3(0, y + h - 0.24, z + 0.05), Vector3(width * 0.95, 0.07, deep * 0.6), Vector3(0.16, 0, 0))
+
+## Jantes : deux faces identiques, visibles des deux côtés de la roue.
+static func wheel(hub: Node3D, r: float, w: float, l: Dictionary) -> void:
+	var d := r * 2.0
+	var flat := Vector3(0, 0, PI / 2)
+	var dark := mat(Color("23252c"), 0.8)
+	part(hub, cyl(), dark, Vector3.ZERO, Vector3(d, w, d), flat)
+	if l.rim == 0:
+		var rim := mat(Color("f3e6c8") if l.kind == "citadine" else Color("c3c8d0"), 0.4)
+		part(hub, cyl(), rim, Vector3.ZERO, Vector3(d * 0.6, w * 1.06, d * 0.6), flat)
+		part(hub, rounded(), dark, Vector3.ZERO, Vector3(w * 1.12, d * 0.13, d * 0.42))
+		return
+	var c := mat(Color("eab02c"), 0.25, 0.0, 0.35) if l.rim == 3 else mat(Color("e4e8ee"), 0.25, 0.0, 0.3)
+	if l.rim == 2:
+		part(hub, cyl(), c, Vector3.ZERO, Vector3(d * 0.74, w * 1.08, d * 0.74), flat)
+		part(hub, cyl(), dark, Vector3.ZERO, Vector3(d * 0.5, w * 1.1, d * 0.5), flat)
+		part(hub, cyl(), c, Vector3.ZERO, Vector3(d * 0.42, w * 1.13, d * 0.42), flat)
+		part(hub, rounded(), dark, Vector3(0, d * 0.13, 0), Vector3(w * 1.17, d * 0.07, d * 0.07))
+		return
+	part(hub, cyl(), c, Vector3.ZERO, Vector3(d * 0.74, w * 1.02, d * 0.74), flat)
+	part(hub, cyl(), mat(Color("14151a"), 0.9), Vector3.ZERO, Vector3(d * 0.62, w * 1.05, d * 0.62), flat)
+	for k in 5:
+		var a := TAU * k / 5.0
+		part(hub, rounded(), c, Vector3(0, cos(a), sin(a)) * d * 0.17, Vector3(w * 1.12, d * 0.34, d * 0.11), Vector3(a, 0, 0))
+	part(hub, cyl(), c, Vector3.ZERO, Vector3(d * 0.2, w * 1.16, d * 0.2), flat)
+
+## Toit ouvrant : le pilote dépasse, visible depuis la caméra de course.
+static func _sunroof(b: Node3D, l: Dictionary, p: Vector3) -> void:
+	part(b, cyl(), mat(Color("15161b"), 0.8), p, Vector3(0.74, 0.06, 0.74))
+	pilot(b, p - Vector3(0, 0.08, 0), helmet_of(l), 0.92)
+
+static func _citadine(b: Node3D, orange: Material, l: Dictionary) -> Array:
 	var cream := mat(Color("f3e6c8"), 0.5)
 	var dark := mat(Color("23252c"), 0.8)
 	var wood := mat(Color("b98249"), 0.7)
@@ -114,15 +202,17 @@ static func _citadine(b: Node3D) -> Array:
 		part(b, ball(), cream, Vector3(s * 0.42, 0.72, 0.94), Vector3(0.4, 0.46, 0.22))
 		part(b, ball(), mat(Color("fff3c4"), 0.3, 0.8), Vector3(s * 0.42, 0.72, 0.99), Vector3(0.31, 0.37, 0.2))
 		part(b, ball(), dark, Vector3(s * 0.4, 0.72, 1.07), Vector3(0.12, 0.2, 0.08))
-		part(b, rounded(), wood, Vector3(s * 0.36, 1.64, -0.14), Vector3(0.08, 0.1, 1.0))
-	for k in 4:
+		if not l.open:
+			part(b, rounded(), wood, Vector3(s * 0.36, 1.64, -0.14), Vector3(0.08, 0.1, 1.0))
+	if l.open:
+		_sunroof(b, l, Vector3(0, 1.54, -0.1))
+	for k in (0 if l.open else 4):
 		part(b, rounded(), wood, Vector3(0, 1.68, -0.52 + k * 0.25), Vector3(0.86, 0.05, 0.12))
 	part(b, rounded(), mat(Color("ff3b30"), 0.4, 0.9), Vector3(0, 0.74, -1.04), Vector3(0.9, 0.12, 0.1))
 	return [[Vector3(0.7, 0.36, 0.7), 0.36, 0.3], [Vector3(-0.7, 0.36, 0.7), 0.36, 0.3],
 		[Vector3(0.7, 0.36, -0.7), 0.36, 0.3], [Vector3(-0.7, 0.36, -0.7), 0.36, 0.3]]
 
-static func _buggy(b: Node3D) -> Array:
-	var green := mat(COLORS.buggy)
+static func _buggy(b: Node3D, green: Material, l: Dictionary) -> Array:
 	var cage := mat(Color("4a4d57"), 0.45)
 	var spring := mat(Color("f08a24"), 0.5)
 	part(b, rounded(), cage, Vector3(0, 0.55, 0), Vector3(0.8, 0.25, 1.9))
@@ -143,12 +233,11 @@ static func _buggy(b: Node3D) -> Array:
 		part(b, ball(), mat(Color("fff6d8"), 0.2, 0.7), Vector3(-0.33 + k * 0.22, 1.82, 0.14), Vector3(0.19, 0.19, 0.14))
 	bar(b, cage, Vector3(-0.5, 0.55, 1.2), Vector3(0.5, 0.55, 1.2), 0.07)
 	bar(b, cage, Vector3(-0.42, 0.8, 1.2), Vector3(0.42, 0.8, 1.2), 0.05)
-	pilot(b, Vector3(0, 0.95, -0.15), Color("55b82e"), 0.95)
+	pilot(b, Vector3(0, 0.95, -0.15), helmet_of(l), 0.95)
 	return [[Vector3(0.84, 0.5, 0.8), 0.5, 0.44], [Vector3(-0.84, 0.5, 0.8), 0.5, 0.44],
 		[Vector3(0.84, 0.5, -0.8), 0.5, 0.44], [Vector3(-0.84, 0.5, -0.8), 0.5, 0.44]]
 
-static func _muscle(b: Node3D) -> Array:
-	var violet := mat(COLORS.muscle, 0.25)
+static func _muscle(b: Node3D, violet: Material, l: Dictionary) -> Array:
 	var white := mat(Color("f7f5f0"), 0.35)
 	var chrome := mat(Color("cfd4dc"), 0.25, 0.0, 0.5)
 	var dark := mat(Color("20222a"), 0.5)
@@ -160,10 +249,14 @@ static func _muscle(b: Node3D) -> Array:
 		part(b, rounded(), white, Vector3(s * 0.2, 0.93, 0.62), Vector3(0.22, 0.05, 1.3))
 		part(b, rounded(), white, Vector3(s * 0.2, 1.37, -0.46), Vector3(0.22, 0.05, 0.8))
 		part(b, rounded(), mat(Color("ff4a26"), 0.4, 0.9), Vector3(s * 0.52, 0.8, -1.27), Vector3(0.34, 0.2, 0.1))
-		part(b, rounded(), dark, Vector3(s * 0.62, 1.2, -1.15), Vector3(0.08, 0.36, 0.16))
+		if l.wing == 0:
+			part(b, rounded(), dark, Vector3(s * 0.62, 1.2, -1.15), Vector3(0.08, 0.36, 0.16))
 		for k in 3:
 			part(b, cyl(), chrome, Vector3(s * 0.8, 0.36, 0.1 - k * 0.14), Vector3(0.12, 0.3, 0.12), Vector3(0, 0, s * 1.0))
-	part(b, rounded(), violet, Vector3(0, 1.38, -1.18), Vector3(1.6, 0.08, 0.4))
+	if l.wing == 0:
+		part(b, rounded(), violet, Vector3(0, 1.38, -1.18), Vector3(1.6, 0.08, 0.4))
+	if l.open:
+		_sunroof(b, l, Vector3(0, 1.38, -0.42))
 	part(b, rounded(), chrome, Vector3(0, 0.4, 1.28), Vector3(1.5, 0.22, 0.26))
 	part(b, rounded(), chrome, Vector3(0, 0.42, -1.26), Vector3(1.6, 0.2, 0.2))
 	part(b, rounded(), mat(Color("c9f1ff"), 0.2, 1.2), Vector3(0, 0.74, 1.27), Vector3(1.24, 0.09, 0.1))
@@ -173,8 +266,7 @@ static func _muscle(b: Node3D) -> Array:
 	return [[Vector3(0.7, 0.36, 0.82), 0.36, 0.32], [Vector3(-0.7, 0.36, 0.82), 0.36, 0.32],
 		[Vector3(0.8, 0.5, -0.76), 0.5, 0.5], [Vector3(-0.8, 0.5, -0.76), 0.5, 0.5]]
 
-static func _kart(b: Node3D) -> Array:
-	var red := mat(COLORS.kart, 0.25)
+static func _kart(b: Node3D, red: Material, l: Dictionary) -> Array:
 	var white := mat(Color("f7f5f0"), 0.35)
 	var dark := mat(Color("23252c"), 0.6)
 	var chrome := mat(Color("cfd4dc"), 0.25, 0.0, 0.5)
@@ -191,6 +283,6 @@ static func _kart(b: Node3D) -> Array:
 	part(b, rounded(), chrome, Vector3(0, 0.98, -0.8), Vector3(0.44, 0.24, 0.42))
 	bar(b, dark, Vector3(0, 0.55, 0.5), Vector3(0, 0.82, 0.3), 0.03)
 	part(b, cyl(), dark, Vector3(0, 0.83, 0.29), Vector3(0.4, 0.05, 0.4), Vector3(0.9, 0, 0))
-	pilot(b, Vector3(0, 0.62, -0.12), Color("ffc21f"), 1.05)
+	pilot(b, Vector3(0, 0.62, -0.12), helmet_of(l), 1.05)
 	return [[Vector3(0.68, 0.32, 0.72), 0.32, 0.34], [Vector3(-0.68, 0.32, 0.72), 0.32, 0.34],
 		[Vector3(0.74, 0.38, -0.75), 0.38, 0.46], [Vector3(-0.74, 0.38, -0.75), 0.38, 0.46]]

@@ -15,15 +15,16 @@ signal taken_over(slot: int)
 
 const PORT := 24555
 const ASK_PORT := 24556
-const VERSION := 5
+const VERSION := 6
 const ASK := "MINIDRIFT?"
-const KINDS := ["citadine", "muscle", "buggy", "kart"]
 
 var active := false
 var hosting := false
 var robots := true
 var players := {}            # identifiant -> nom
-var roster: Array = []       # [{peer, name, kind, robot}], dans l'ordre de la grille
+var looks := {}              # identifiant -> voiture choisie (chez l'hôte)
+var my_look := Models.LOOK.duplicate()
+var roster: Array = []       # [{peer, name, look, robot}], dans l'ordre de la grille
 var found := {}              # ip -> {name, players, open, seen}
 var race := 0
 var racing := false
@@ -40,7 +41,7 @@ func _ready() -> void:
 	multiplayer.peer_disconnected.connect(_left)
 	multiplayer.connected_to_server.connect(func():
 		_joining = 0.0
-		_hello.rpc_id(1, my_name(), VERSION))
+		_hello.rpc_id(1, my_name(), VERSION, my_look))
 	multiplayer.connection_failed.connect(func(): _stop("Connexion impossible"))
 	multiplayer.server_disconnected.connect(func(): _stop("L'hôte a quitté la partie"))
 
@@ -76,6 +77,7 @@ func host() -> bool:
 	active = true
 	hosting = true
 	players = {1: my_name()}
+	looks = {1: my_look}
 	_answer = PacketPeerUDP.new()
 	_answer.bind(ASK_PORT)
 	lobby_changed.emit()
@@ -104,6 +106,7 @@ func leave() -> void:
 	hosting = false
 	racing = false
 	players = {}
+	looks = {}
 	roster = []
 	cars_by_slot = []
 	_joining = 0.0
@@ -117,6 +120,7 @@ func _left(id: int) -> void:
 	if not hosting:
 		return
 	players.erase(id)
+	looks.erase(id)
 	_push_lobby()
 	# un robot reprend la voiture d'un joueur parti en pleine course
 	if racing:
@@ -125,7 +129,7 @@ func _left(id: int) -> void:
 				_takeover.rpc(s)
 
 @rpc("any_peer", "call_remote", "reliable")
-func _hello(nm: String, version: int) -> void:
+func _hello(nm: String, version: int, look: Dictionary) -> void:
 	if not hosting:
 		return
 	var id := multiplayer.get_remote_sender_id()
@@ -143,6 +147,7 @@ func _hello(nm: String, version: int) -> void:
 		full = "%s (%d)" % [base, k]
 		k += 1
 	players[id] = full
+	looks[id] = Models.clean(look)
 	_push_lobby()
 
 @rpc("authority", "call_remote", "reliable")
@@ -164,15 +169,16 @@ func start(speed: float) -> void:
 	if not hosting:
 		return
 	var humans := []
-	var i := 0
+	var free := Models.KINDS.duplicate()
 	for id in players:
-		humans.append({"peer": id, "name": players[id], "kind": KINDS[i], "robot": false})
-		i += 1
+		humans.append({"peer": id, "name": players[id], "look": looks[id], "robot": false})
+		free.erase(looks[id].kind)
 	humans.shuffle()
+	# les robots prennent les voitures que personne n'a choisies
 	var r := []
-	while robots and i < 4:
-		r.append({"peer": 1, "name": Models.NAMES[KINDS[i]], "kind": KINDS[i], "robot": true})
-		i += 1
+	while robots and r.size() + humans.size() < 4:
+		var k: String = free.pop_front()
+		r.append({"peer": 1, "name": Models.NAMES[k], "look": Models.clean({"kind": k}), "robot": true})
 	r.append_array(humans)       # les robots partent devant, comme en solo
 	_start.rpc(r, speed, race + 1)
 

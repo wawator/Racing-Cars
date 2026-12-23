@@ -5,6 +5,7 @@ extends SceneTree
 
 var main
 var solo := false
+var ride := "citadine"
 var level := 1
 var shots := ""
 var ok := true
@@ -30,6 +31,7 @@ func _initialize() -> void:
 		if a.begins_with("--shots="): shots = a.substr(8)
 		if a.begins_with("--niveau="): level = int(a.substr(9))
 		if a == "--solo": solo = true
+		if a.begins_with("--voiture="): ride = a.substr(10)
 	seed(7)
 	_geometry()
 	main = load("res://main.tscn").instantiate()
@@ -59,6 +61,7 @@ func shot(n: String) -> void:
 func _go() -> void:
 	main.cfg = main.DEFAULTS.duplicate()
 	main.cfg.niveau = level
+	main.chosen = ride
 	main._apply_cfg()
 	main.best = 0.0
 	if shots != "":
@@ -110,7 +113,7 @@ func _tick() -> void:
 
 func _end() -> void:
 	physics_frame.disconnect(_tick)
-	print("%s : tours du robot %s" % ["solo" if solo else main.LEVELS[level], laps.map(func(x): return "%.2f" % x)])
+	print(ride, " %s : tours du robot %s" % ["solo" if solo else main.LEVELS[level], laps.map(func(x): return "%.2f" % x)])
 	if not solo:
 		var prev := -1.0
 		for c in main.standings():

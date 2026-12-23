@@ -32,12 +32,14 @@ func _initialize() -> void:
 func _go() -> void:
 	main.cfg = main.DEFAULTS.duplicate()
 	main._apply_cfg()
+	main.garage.kart.paint = 3 if host else 6
 	var bot := Bot.new()
 	bot.car = main.car
 	bot.ai = main.ais[0]
 	main.pads.get_parent().add_child(bot)
 	main.pads.queue_free()
 	main.pads = bot
+	main.chosen = {"hote": "kart", "ami1": "kart"}.get(id, "muscle")
 	main._open_lobby()
 	main.net.closed.connect(func(w): print(id, " fermé : ", w))
 	if host:
@@ -74,7 +76,7 @@ func _tick() -> void:
 		await create_timer(1.0).timeout
 		var s := ""
 		for c in main.standings():
-			s += " %s=%.1f" % [c.kind, c.finish_time]
+			s += " %s%s=%.1f" % [c.kind, c.look.paint, c.finish_time]
 		print(id, " CLASSEMENT", s)
 		print(id, " écart visuel max %.2f, robots %d" % [maxerr, main.net.roster.filter(func(e): return e.robot).size()])
 		await create_timer(1.0).timeout

@@ -1,6 +1,6 @@
-# Brief : jeu de petites voitures (v0.6)
+# Brief : jeu de petites voitures (v0.7)
 
-Statut : **prototype 0.5 (Wi-Fi local) à tester** (voir `game/`).
+Statut : **prototype 0.6 (garage) à tester** (voir `game/`).
 ✅ = décidé par toi · 💡 = proposition à valider
 
 ## En une phrase
@@ -60,11 +60,20 @@ Citadine et muscle car redessinées pour s'éloigner des modèles réels.
 - 💡 2 à 4 joueurs, sans internet ni compte ; un téléphone crée la partie, les autres la voient s'afficher
 - 💡 Robots pour compléter la grille ; un robot reprend la voiture d'un joueur qui quitte
 
-## Personnalisation 💡
+## Personnalisation
+- ✅ Garage : choix de la voiture, peinture, jantes, aileron, toit ouvrant, casque du pilote (tout est disponible pour l'instant)
+- ✅ Chaque voiture a sa conduite ; les autres joueurs voient la voiture personnalisée en Wi-Fi
+- 💡 Reste à faire :
 - Visuel : peinture, jantes, ailerons, stickers, fumée, traces de pneus
 - Pilote : casque, visière, combinaison
 - Performance : moteur, pneus, turbo
 - Tout se gagne en jouant
+
+## Graphismes définitifs
+- ✅ Les voitures et les décors actuels sont provisoires : tout sera refait
+- 💡 Objets 3D fabriqués avec Higgsfield à partir de nos fiches, allégés puis intégrés au jeu
+- 💡 Le tracé des pistes reste construit dans le jeu, habillé de belles matières
+- 💡 Commencer par une seule voiture, la valider sur le téléphone, puis faire le reste
 
 ## Décors 💡
 1. **Cuisine** : farine glissante, flaques, planche à découper en pont, grille-pain qui propulse
