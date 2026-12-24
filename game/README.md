@@ -1,4 +1,4 @@
-# Mini Drift, prototype 0.9
+# Mini Drift, prototype 0.10
 
 Course en 3 tours contre 3 adversaires ou contre-la-montre, sur un circuit de cuisine. Godot 4.7.2, tout est dessiné et sonorisé par le code.
 
@@ -7,6 +7,8 @@ Course en 3 tours contre 3 adversaires ou contre-la-montre, sur un circuit de cu
 - `scripts/main.gd` : course, caméra, menu de réglages
 - `scripts/models.gd` : les 4 voitures et le pilote ; `scripts/ai.gd` : les adversaires
 - `modeles/` : voitures 3D reçues de Higgsfield (Meshy 7)
+- `modeles/decor/` : images Higgsfield du décor ; `tools/textures.py` les prépare pour `assets/decor/`
+- `build-pc.sh`, `pc/` : version Linux 64 bits (`build/mini-drift-pc.zip`), image allégée automatiquement (`scripts/ordi.gd`)
 - `tools/decouper.py` : prépare une voiture de `modeles/` pour le jeu (roues, galerie, zones à repeindre)
 - `scripts/garage_ui.gd` : le garage (choix et personnalisation)
 - `scripts/net.gd` : parties à plusieurs sur le même Wi-Fi (sans internet ni serveur)

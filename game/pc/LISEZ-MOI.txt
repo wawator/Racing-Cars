@@ -1,0 +1,16 @@
+MINI DRIFT sur PC Linux
+
+1. Quitter le jeu éducatif : Échap, puis « Quitter le jeu » (ou Alt+F4).
+2. Clic droit sur le zip : « Extraire ici ».
+3. Ouvrir le dossier mini-drift-pc, clic droit dans le vide : « Ouvrir dans un terminal ».
+4. Taper :   bash installer.sh
+5. Double-cliquer sur l'icône « Mini Drift » du bureau.
+
+Flèches gauche et droite : tourner. Espace : drifter. Échap : pause.
+L'écran tactile marche aussi, comme sur le téléphone.
+
+Jouer à deux : PC et téléphone sur le même Wi-Fi, « Jouer en Wi-Fi » sur les deux,
+« Créer une partie » sur l'un, puis choisir cette partie sur l'autre.
+
+Désinstaller : supprimer le dossier caché .mini-drift et l'icône.
+En cas de souci : envoyer une photo du fichier .mini-drift/journal.txt

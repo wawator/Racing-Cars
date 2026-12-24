@@ -1,6 +1,6 @@
-# Brief : jeu de petites voitures (v1.0)
+# Brief : jeu de petites voitures (v1.1)
 
-Statut : **prototype 0.9 (les quatre voitures Higgsfield) à tester** (voir `game/`).
+Statut : **prototype 0.10 (cuisine et circuit Higgsfield, version PC Linux) à tester** (voir `game/`).
 ✅ = décidé par toi · 💡 = proposition à valider
 
 ## En une phrase
@@ -72,7 +72,8 @@ Citadine et muscle car redessinées pour s'éloigner des modèles réels.
 ## Graphismes définitifs
 - ✅ Les voitures et les décors actuels sont provisoires : tout sera refait
 - ✅ Méthode : Higgsfield (modèle Meshy 7, 38 crédits par voiture) crée la voiture 3D à partir d'une image ; notre outil sépare les roues et la galerie et prépare la peinture. Tripo et Hunyuan échouent (temps dépassé)
-- ✅ Les quatre voitures sont faites, à valider ; restent le pilote, les décors et les circuits
+- ✅ Les quatre voitures, le premier circuit et la cuisine sont faits, à valider ; restent le pilote et d'autres circuits
+- ✅ Version PC Linux pour le portable de l'enfant (ASUS X200CA), aussi pour essayer le Wi-Fi à deux avec le téléphone
 - 💡 Le tracé des pistes reste construit dans le jeu, habillé de belles matières
 - 💡 Commencer par une seule voiture, la valider sur le téléphone, puis faire le reste
 

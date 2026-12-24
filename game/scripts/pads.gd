@@ -8,6 +8,7 @@ var height := 0.7           # hauteur du centre du volant (0 = haut de l'écran)
 var reach := 100.0          # distance du pouce pour braquer à fond
 var active := false
 var car: Car
+var _touch := not Ordi.here()   # sur ordinateur, le volant n'apparaît qu'au premier toucher
 var _left := -1
 var _right := -1
 var _now := Vector2.ZERO
@@ -34,6 +35,7 @@ func _unhandled_input(e: InputEvent) -> void:
 	if not active:
 		return
 	if e is InputEventScreenTouch:
+		_touch = true
 		if e.pressed:
 			if e.position.x < size.x * 0.5:
 				if _left == -1:
@@ -83,7 +85,9 @@ func _draw() -> void:
 		return
 	var w := Color(1, 1, 1, 0.16)
 	var h := Color(1, 1, 1, 0.42)
-	if buttons:
+	if not _touch:
+		pass
+	elif buttons:
 		for s: int in [-1, 1]:
 			var c := Vector2(size.x * (0.1 if s < 0 else 0.24), size.y * height + 40)
 			var on := signf(steer()) == s
@@ -96,7 +100,7 @@ func _draw() -> void:
 	draw_circle(d, 84, h if drift() else w)
 	draw_arc(d, 84, 0, TAU, 64, Color(1, 1, 1, 0.45), 3, true)
 	var f := get_theme_default_font()
-	draw_string(f, d + Vector2(-80, 12), "DRIFT", HORIZONTAL_ALIGNMENT_CENTER, 160, 30, Color(1, 1, 1, 0.85))
+	draw_string(f, d + Vector2(-80, 12), "DRIFT" if _touch else "ESPACE", HORIZONTAL_ALIGNMENT_CENTER, 160, 30, Color(1, 1, 1, 0.85))
 	if car.drifting:
 		var full: float = Car.LEVEL_TIMES[2]
 		var c: Color = Car.COLORS[car.level]

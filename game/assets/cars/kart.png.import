@@ -3,20 +3,22 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://dxwisd522glhx"
-path="res://.godot/imported/kart.png-7038d21dfa8f518c29b88049e54fcdeb.ctex"
+path.bptc="res://.godot/imported/kart.png-7038d21dfa8f518c29b88049e54fcdeb.bptc.ctex"
+path.astc="res://.godot/imported/kart.png-7038d21dfa8f518c29b88049e54fcdeb.astc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
+"vram_texture": true
 }
 
 [deps]
 
 source_file="res://assets/cars/kart.png"
-dest_files=["res://.godot/imported/kart.png-7038d21dfa8f518c29b88049e54fcdeb.ctex"]
+dest_files=["res://.godot/imported/kart.png-7038d21dfa8f518c29b88049e54fcdeb.bptc.ctex", "res://.godot/imported/kart.png-7038d21dfa8f518c29b88049e54fcdeb.astc.ctex"]
 
 [params]
 
-compress/mode=1
-compress/high_quality=false
+compress/mode=2
+compress/high_quality=true
 compress/lossy_quality=0.9
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0

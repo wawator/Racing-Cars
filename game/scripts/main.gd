@@ -20,6 +20,8 @@ var car: Car
 var pads: Pads
 var sfx: Sfx
 var cam: Camera3D
+var sun: DirectionalLight3D
+var env: Environment
 var cars: Array[Car] = []         # cars[0] est le joueur
 var ais: Array[Ai] = []
 var field: Array[Car] = []        # voitures engagées dans la course
@@ -100,6 +102,8 @@ func _ready() -> void:
 	_ui()
 	_apply_cfg()
 	_grid()
+	if Ordi.here():
+		add_child(Ordi.new(self))
 
 func _buzz(ms: int) -> void:
 	if OS.has_feature("mobile"):
@@ -107,6 +111,7 @@ func _buzz(ms: int) -> void:
 
 func _world() -> void:
 	var e := Environment.new()
+	env = e
 	e.background_mode = Environment.BG_COLOR
 	e.background_color = Color("9cc4bd")
 	e.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
@@ -116,7 +121,7 @@ func _world() -> void:
 	var we := WorldEnvironment.new()
 	we.environment = e
 	add_child(we)
-	var sun := DirectionalLight3D.new()
+	sun = DirectionalLight3D.new()
 	sun.rotation_degrees = Vector3(-52, -38, 0)
 	sun.light_color = Color("ffe7c2")
 	sun.light_energy = 0.95
@@ -627,6 +632,8 @@ func _ui() -> void:
 	var help := _label(22, left)
 	help.add_theme_constant_override("outline_size", 0)
 	help.text = "Pouce gauche : pousse à gauche ou à droite.\nPouce droit : tiens DRIFT en tournant,\npuis lâche pour déclencher le turbo."
+	if Ordi.here():
+		help.text = "Flèches gauche et droite : tourner.\nEspace : tiens en tournant pour drifter,\npuis lâche pour déclencher le turbo."
 	_slider(left, "commandes_y", "Position volant", 0.4, 0.8, 0.01)
 	_slider(left, "course_pouce", "Course du pouce", 50, 180, 5)
 	_resume = _button("Reprendre", Color("2f9e5b"), func(): _set_state(RACE if count <= 0.0 else COUNT))
@@ -662,6 +669,8 @@ func _ui() -> void:
 			else:
 				_sliders[k].button_pressed = cfg[k]
 		_apply_cfg()))
+	if Ordi.here():
+		right.add_child(_button("Quitter le jeu", Color("a33a3a"), func(): get_tree().quit()))
 	_set_state(MENU)
 
 static func _num(x: float, st: float) -> String:
@@ -762,13 +771,19 @@ func _save() -> void:
 		f.set_value("reglages", k, cfg[k])
 	f.save(SAVE)
 
+## Retour d'Android ou touche Échap.
+func back(quit: bool) -> void:
+	if state == RACE or state == COUNT:
+		_set_state(PAUSE)
+	elif state == FINISH or state == LOBBY or state == GARAGE:
+		_to_menu()
+	elif quit:
+		get_tree().quit()
+	elif state == PAUSE:
+		_resume.pressed.emit()
+
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_WM_GO_BACK_REQUEST:
-		if state == RACE or state == COUNT:
-			_set_state(PAUSE)
-		elif state == FINISH or state == LOBBY or state == GARAGE:
-			_to_menu()
-		else:
-			get_tree().quit()
+		back(true)
 	elif what == NOTIFICATION_APPLICATION_PAUSED and (state == RACE or state == COUNT):
 		_set_state(PAUSE)

@@ -101,14 +101,29 @@ func _ready() -> void:
 			var c := Color.WHITE if (row + col) % 2 == 0 else Color("16171c")
 			var x := pts[0].x + row * 1.0
 			var z := pts[0].y - HALF + col
-			_quad(st, Vector3(x, 0.08, z), Vector3(x + 1, 0.08, z), Vector3(x + 1, 0.08, z + 1), Vector3(x, 0.08, z + 1), c, c)
+			_quad(st, Vector3(x, 0.08, z), Vector3(x + 1, 0.08, z), Vector3(x + 1, 0.08, z + 1), Vector3(x, 0.08, z + 1), c, Vector4.ZERO)
 	var mi := MeshInstance3D.new()
 	mi.mesh = st.commit()
-	var m := StandardMaterial3D.new()
-	m.diffuse_mode = BaseMaterial3D.DIFFUSE_LAMBERT
-	m.vertex_color_use_as_albedo = true
-	m.vertex_color_is_srgb = true
-	m.roughness = 0.9
+	var m := Scenery.shader("""
+render_mode diffuse_lambert;
+uniform sampler2D tex : source_color, filter_linear_mipmap, repeat_enable;
+varying vec3 w;
+varying vec3 c;
+uniform float lift = 1.0;
+void vertex(){
+	w = VERTEX;
+	c = pow(COLOR.rgb, vec3(2.2 * lift));
+}
+void fragment(){
+	vec3 g = texture(tex, w.xz / 9.0).rgb / 0.216;
+	// gomme laissée par les voitures, plus sombre au milieu de chaque voie
+	float lane = abs(abs(UV.y) - 1.7 - 0.3 * sin(UV.x * 0.11));
+	float rubber = (1.0 - smoothstep(0.1, 1.2, lane)) * (0.6 + 0.4 * sin(UV.x * 0.23 + 1.0));
+	ALBEDO = c * mix(vec3(1.0), g, 0.8) * (1.0 - 0.28 * rubber);
+	ROUGHNESS = 0.92;
+	SPECULAR = 0.2;
+}
+""", {"tex": Scenery.tex("route"), "lift": 0.72 if RenderingServer.get_current_rendering_method() == "gl_compatibility" else 1.0})
 	mi.material_override = m
 	add_child(mi)
 	_barriers()
@@ -122,32 +137,52 @@ func _strip(st: SurfaceTool, a: float, b: float, y: float, col: Callable, cond :
 		var q := pts[j] + normal(j) * a
 		var r := pts[j] + normal(j) * b
 		var s := pts[i] + normal(i) * b
-		_quad(st, Vector3(p.x, y, p.y), Vector3(q.x, y, q.y), Vector3(r.x, y, r.y), Vector3(s.x, y, s.y), col.call(i), col.call(i))
+		_quad(st, Vector3(p.x, y, p.y), Vector3(q.x, y, q.y), Vector3(r.x, y, r.y), Vector3(s.x, y, s.y), col.call(i), Vector4(i * STEP, (i + 1) * STEP, a, b))
 
-func _quad(st: SurfaceTool, a: Vector3, b: Vector3, c: Vector3, d: Vector3, c1: Color, _c2: Color) -> void:
-	for v in [a, b, c, a, c, d]:
+func _quad(st: SurfaceTool, a: Vector3, b: Vector3, c: Vector3, d: Vector3, col: Color, uv: Vector4) -> void:
+	var t := [Vector2(uv.x, uv.z), Vector2(uv.y, uv.z), Vector2(uv.y, uv.w), Vector2(uv.x, uv.w)]
+	var v := [a, b, c, d]
+	for k: int in [0, 1, 2, 0, 2, 3]:
 		st.set_normal(Vector3.UP)
-		st.set_color(c1)
-		st.add_vertex(v)
+		st.set_color(col)
+		st.set_uv(t[k])
+		st.add_vertex(v[k])
 
-## Fagots de spaghettis et cuillères en bois, en MultiMesh pour rester léger.
+## Cuillère en bois, longueur 3,3, le long de Z.
+static var _spoon: ArrayMesh
+static func spoon() -> ArrayMesh:
+	if _spoon == null:
+		var st := SurfaceTool.new()
+		st.begin(Mesh.PRIMITIVE_TRIANGLES)
+		var along := Basis(Vector3.RIGHT, PI / 2)
+		st.append_from(Scenery.lathe([Vector2(0, -0.95), Vector2(0.09, -0.92), Vector2(0.13, -0.6), Vector2(0.1, 0.9), Vector2(0.13, 1.55), Vector2(0.1, 1.64), Vector2(0, 1.66)], 10), 0, Transform3D(along, Vector3.ZERO))
+		# la tête creuse : extérieur puis intérieur
+		var head := Scenery.lathe([Vector2(0, -0.2), Vector2(0.25, -0.17), Vector2(0.43, -0.05), Vector2(0.5, 0.09), Vector2(0.47, 0.12), Vector2(0.42, 0.08), Vector2(0.26, -0.03), Vector2(0, -0.07)], 20)
+		st.append_from(head, 0, Transform3D(Basis.from_scale(Vector3(1.0, 1.0, 1.4)), Vector3(0, 0.03, -1.0)))
+		_spoon = st.commit()
+	return _spoon
+
+static func beech() -> StandardMaterial3D:
+	var m := Scenery.skin("hetre", 0.7, Vector3(0.7, 0.35, 1), Color("f2cfa0"))
+	return m
+
+## Fagots de spaghettis, cuillères et pinces à linge, en MultiMesh pour rester léger.
 func _barriers() -> void:
-	var stick := CylinderMesh.new()
-	stick.top_radius = 0.42
-	stick.bottom_radius = 0.42
-	stick.height = 3.3
-	stick.radial_segments = 7
-	stick.rings = 1
-	var band := CylinderMesh.new()
-	band.top_radius = 0.5
-	band.bottom_radius = 0.5
-	band.height = 0.35
-	band.radial_segments = 10
-	band.rings = 1
-	var sticks: Array[Transform3D] = []
-	var scol: Array[Color] = []
+	var bundle := Scenery.lathe([Vector2(0, -1.66), Vector2(0.47, -1.64), Vector2(0.44, -0.9), Vector2(0.4, 0), Vector2(0.44, 0.9), Vector2(0.47, 1.64), Vector2(0, 1.66)], 12)
+	var band := Scenery.lathe([Vector2(0.4, -0.16), Vector2(0.47, -0.12), Vector2(0.47, 0.12), Vector2(0.4, 0.16)], 14)
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for s: float in [-1.0, 1.0]:
+		var arm := BoxMesh.new()
+		arm.size = Vector3(0.3, 1.5, 0.17)
+		st.append_from(arm, 0, Transform3D(Basis(Vector3.RIGHT, s * 0.13), Vector3(0, 0.95, s * 0.17)))
+	var pin := st.commit()
+	var pasta: Array[Transform3D] = []
+	var spoons: Array[Transform3D] = []
 	var bands: Array[Transform3D] = []
 	var bcol: Array[Color] = []
+	var pegs: Array[Transform3D] = []
+	var pcol: Array[Color] = []
 	var pins := [Color("e5484d"), Color("2f8fd8"), Color("f3c02c"), Color("43a95a")]
 	for s: float in [-1.0, 1.0]:
 		var prev := Vector2.INF
@@ -157,31 +192,39 @@ func _barriers() -> void:
 			if prev != Vector2.INF and p.distance_to(prev) < 3.5:
 				continue
 			prev = p
-			var yaw := atan2(tan[i].x, tan[i].y)
-			var b := Basis(Vector3.UP, yaw) * Basis(Vector3.RIGHT, PI / 2)
-			sticks.append(Transform3D(b, Vector3(p.x, 0.42, p.y)))
-			scol.append(Color("f2cf5b") if k % 4 != 3 else Color("b97a43"))
-			bands.append(Transform3D(b, Vector3(p.x, 0.42, p.y)))
-			bcol.append(pins[k % 4])
+			var yaw := Basis(Vector3.UP, atan2(tan[i].x, tan[i].y))
+			var b := yaw * Basis(Vector3.RIGHT, PI / 2)
+			if k % 5 == 4:
+				spoons.append(Transform3D(yaw.scaled_local(Vector3(1.15, 1.5, 1.05)), Vector3(p.x, 0.3, p.y)))
+			else:
+				pasta.append(Transform3D(b * Basis(Vector3.UP, k * 1.3), Vector3(p.x, 0.43, p.y)))
+				if k % 5 == 1:
+					pegs.append(Transform3D(yaw * Basis(Vector3.UP, 0.25) * Basis(Vector3.BACK, 0.2 * s), Vector3(p.x, 0.25, p.y)))
+					pcol.append(pins[(k / 5) % 4])
+				else:
+					bands.append(Transform3D(b, Vector3(p.x, 0.43, p.y)))
+					bcol.append(pins[k % 4])
 			k += 1
-	_multi(stick, sticks, scol)
-	_multi(band, bands, bcol)
+	_multi(bundle, pasta, [], Scenery.skin("pates", 0.55, Vector3(1.4, 1, 1), Color(1.35, 1.32, 1.2)))
+	_multi(Track.spoon(), spoons, [], beech())
+	_multi(band, bands, bcol, null)
+	_multi(pin, pegs, pcol, null)
 
-func _multi(mesh: Mesh, xf: Array[Transform3D], cols: Array[Color]) -> void:
+func _multi(mesh: Mesh, xf: Array[Transform3D], cols: Array, m: StandardMaterial3D) -> void:
 	var mm := MultiMesh.new()
 	mm.transform_format = MultiMesh.TRANSFORM_3D
-	mm.use_colors = true
+	mm.use_colors = not cols.is_empty()
 	mm.mesh = mesh
 	mm.instance_count = xf.size()
 	for i in xf.size():
 		mm.set_instance_transform(i, xf[i])
-		mm.set_instance_color(i, cols[i])
+		if mm.use_colors:
+			mm.set_instance_color(i, cols[i])
 	var n := MultiMeshInstance3D.new()
 	n.multimesh = mm
-	var m := StandardMaterial3D.new()
-	m.diffuse_mode = BaseMaterial3D.DIFFUSE_LAMBERT
-	m.vertex_color_use_as_albedo = true
-	m.vertex_color_is_srgb = true
-	m.roughness = 0.6
+	if m == null:
+		m = Models.mat(Color.WHITE, 0.45)
+		m.vertex_color_use_as_albedo = true
+		m.vertex_color_is_srgb = true
 	n.material_override = m
 	add_child(n)
