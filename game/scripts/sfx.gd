@@ -54,8 +54,14 @@ func _ready() -> void:
 		var f: float = [523.0, 659.0, 784.0, 1047.0][mini(int(k * 4), 3)]
 		return sin(t * f * TAU) * 0.4 * (1.0 - fmod(k * 4, 1.0) * 0.6)), -5)
 
-func shot(n: String) -> void:
+	_shots["horn"] = _player(_wav(0.42, func(t, k):
+		if k > 0.38 and k < 0.5:
+			return 0.0
+		return (signf(sin(t * 392 * TAU)) + signf(sin(t * 494 * TAU))) * 0.13), -4)
+
+func shot(n: String, pitch := 1.0) -> void:
 	if _shots.has(n):
+		_shots[n].pitch_scale = pitch
 		_shots[n].play()
 
 func drive(speed: float, drifting: bool, on: bool) -> void:

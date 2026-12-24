@@ -1,7 +1,7 @@
 extends Node3D
 ## Course en 3 tours (robots ou amis en Wi-Fi), contre-la-montre, menu de réglages.
 
-enum { MENU, COUNT, RACE, PAUSE, FINISH, LOBBY, GARAGE }
+enum { MENU, COUNT, RACE, PAUSE, FINISH, LOBBY, GARAGE, SETTINGS }
 const LAPS := 3
 const LEVELS := ["FACILE", "NORMAL", "DIFFICILE"]
 const PACE := [0.86, 0.94, 0.965]      # vitesse des adversaires / vitesse du joueur
@@ -47,9 +47,13 @@ var _rows: Array[Label] = []
 var _title: Label
 var _again: Button
 var _wait: Label
-var _wifi: Button
 var _garage: GarageUi
-var _garage_btn: Button
+var _home: Home
+var _home_t := 0.0
+var _hop: Tween
+var _restart: Button
+var _leave: Button
+var _panel_title: Label
 var _orbit := 0.6
 var _touching := 0.0
 var _lobby: PanelContainer
@@ -68,6 +72,7 @@ var _pause: Button
 var _sliders := {}
 
 func _ready() -> void:
+	Deco.install_font()
 	_load()
 	_world()
 	track = Track.new()
@@ -101,7 +106,7 @@ func _ready() -> void:
 	car.bumped.connect(func(s): sfx.shot("bump"); _buzz(25); _shake = minf(s * 0.04, 0.4))
 	_ui()
 	_apply_cfg()
-	_grid()
+	_grid(true)
 	if Ordi.here():
 		add_child(Ordi.new(self))
 
@@ -139,9 +144,11 @@ func _world() -> void:
 # ---------------------------------------------------------------- course
 
 ## Grille de départ : le joueur part dernier, à lui de remonter.
-func _grid() -> void:
+func _grid(front := false) -> void:
 	var order: Array[Car] = [car]
-	if not solo:
+	if front:
+		order = [car, cars[1], cars[2], cars[3]]   # à l'accueil, le joueur est en vedette
+	elif not solo:
 		order = [cars[1], cars[2], cars[3], car]
 	var rivals := ["muscle", "buggy", "kart", "citadine"]
 	rivals.erase(chosen)
@@ -264,20 +271,21 @@ func _fill_lobby() -> void:
 			l.text = "Recherche de parties…"
 		for ip in net.found:
 			var f: Dictionary = net.found[ip]
-			var b := _button("Rejoindre  %s   (%d/4)" % [f.name, f.players], Color("2f9e5b") if f.open else Color(0.3, 0.3, 0.38), _join.bind(ip))
+			var b := _button("Rejoindre  %s   (%d/4)" % [f.name, f.players], Color("2f9e5b") if f.open else Color("4d4d61"), _join.bind(ip))
 			b.disabled = not f.open
 			_lobby_list.add_child(b)
 
 func _set_state(s: int) -> void:
 	state = s
-	var menu := s == MENU or s == PAUSE
 	var hud := s == COUNT or s == RACE
-	_panel.visible = menu
+	_home.visible = s == MENU
+	_panel.visible = s == PAUSE or s == SETTINGS
+	_panel_title.text = "PAUSE" if s == PAUSE else "RÉGLAGES"
+	_leave.text = "Accueil" if s == PAUSE else "Retour"
+	_restart.visible = s == PAUSE and not net.active
 	_results.visible = s == FINISH
 	_lobby.visible = s == LOBBY
 	_garage.visible = s == GARAGE
-	_garage_btn.visible = s == MENU
-	_wifi.visible = s == MENU
 	_again.visible = not net.active or net.hosting
 	_again.text = "Rejouer" if not net.active else "Relancer pour tout le monde"
 	_wait.visible = net.active and not net.hosting
@@ -417,8 +425,29 @@ func _flash(t: String, sec: float) -> void:
 func _to_menu() -> void:
 	net.leave()
 	solo = false
-	_grid()
+	_grid(true)
 	_set_state(MENU)
+
+## Vue de l'accueil : la voiture du joueur de trois quarts, à droite des boutons.
+func _home_view(dt: float) -> void:
+	_home_t += dt
+	var p := car.position + Vector3(0, 1.1, 0)
+	cam.fov = 34.0
+	cam.h_offset = -2.3
+	cam.position = p + Vector3(0, 1.5, 9.0).rotated(Vector3.UP, car.vel_angle + 0.62 + sin(_home_t * 0.35) * 0.22)
+	cam.look_at(p)
+
+## La voiture saute et klaxonne quand on la touche à l'accueil.
+func honk() -> void:
+	if _hop and _hop.is_running():
+		return
+	sfx.shot("horn", {"citadine": 1.25, "buggy": 0.95, "muscle": 0.75, "kart": 1.6}[car.kind])
+	_buzz(20)
+	_hop = create_tween().set_process_mode(Tween.TWEEN_PROCESS_PHYSICS)
+	var b := car._body
+	for h: float in [0.9, 0.35]:
+		_hop.tween_property(b, "position:y", h, 0.09 + h * 0.08).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+		_hop.tween_property(b, "position:y", 0.0, 0.09 + h * 0.08).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
 
 func _snap_camera() -> void:
 	_focus = Vector3(car.pos.x, 0, car.pos.y)
@@ -439,6 +468,8 @@ func set_look(l: Dictionary) -> void:
 	_apply_cfg()
 
 func _unhandled_input(e: InputEvent) -> void:
+	if state == MENU and e is InputEventMouseButton and e.pressed and e.position.x > get_viewport().get_visible_rect().size.x * 0.45:
+		honk()
 	if state == GARAGE and (e is InputEventScreenDrag or (e is InputEventMouseMotion and e.button_mask & 1 and not DisplayServer.is_touchscreen_available())):
 		_orbit -= e.relative.x * 0.008
 		_touching = 2.0
@@ -454,6 +485,9 @@ func _garage_view(dt: float) -> void:
 	cam.look_at(p)
 
 func _process(dt: float) -> void:
+	if state == MENU or state == SETTINGS:
+		_home_view(dt)
+		return
 	if state == GARAGE:
 		_garage_view(dt)
 		return
@@ -497,9 +531,10 @@ func _button(t: String, c: Color, cb: Callable) -> Button:
 	b.text = t
 	b.focus_mode = Control.FOCUS_NONE
 	b.add_theme_font_size_override("font_size", 30)
-	b.add_theme_stylebox_override("normal", _style(c))
-	b.add_theme_stylebox_override("hover", _style(c))
-	b.add_theme_stylebox_override("pressed", _style(c.darkened(0.2)))
+	if not Deco.dress(b, c):
+		b.add_theme_stylebox_override("normal", _style(c))
+		b.add_theme_stylebox_override("hover", _style(c))
+		b.add_theme_stylebox_override("pressed", _style(c.darkened(0.2)))
 	if cb.is_valid():
 		b.pressed.connect(cb)
 	return b
@@ -561,7 +596,7 @@ func _ui() -> void:
 	_wait.add_theme_constant_override("outline_size", 0)
 	_wait.text = "L'hôte peut relancer une course."
 	_wait.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	rv.add_child(_button("Menu", Color(0.3, 0.3, 0.38), _to_menu))
+	rv.add_child(_button("Accueil", Color("4d4d61"), _to_menu))
 
 	_lobby = PanelContainer.new()
 	_lobby.add_theme_stylebox_override("panel", _style(Color(0.12, 0.11, 0.17, 0.95), 30))
@@ -603,7 +638,7 @@ func _ui() -> void:
 	_lobby_manual.add_child(edit)
 	_lobby_manual.add_child(_button("Rejoindre", Color("2f7fb8"), func(): _join(edit.text)))
 	lv.add_child(_lobby_manual)
-	_lobby_back = _button("Retour", Color(0.3, 0.3, 0.38), func():
+	_lobby_back = _button("Retour", Color("4d4d61"), func():
 		if net.active:
 			net.leave()
 			_open_lobby()
@@ -613,6 +648,10 @@ func _ui() -> void:
 	_garage = GarageUi.new()
 	_garage.main = self
 	ui.add_child(_garage)
+
+	_home = Home.new()
+	_home.main = self
+	ui.add_child(_home)
 
 	_panel = PanelContainer.new()
 	_panel.add_theme_stylebox_override("panel", _style(Color(0.12, 0.11, 0.17, 0.93), 30))
@@ -628,7 +667,7 @@ func _ui() -> void:
 	left.add_theme_constant_override("separation", 10)
 	left.custom_minimum_size.x = 400
 	row.add_child(left)
-	_label(46, left).text = "MINI DRIFT"
+	_panel_title = _label(46, left)
 	var help := _label(22, left)
 	help.add_theme_constant_override("outline_size", 0)
 	help.text = "Pouce gauche : pousse à gauche ou à droite.\nPouce droit : tiens DRIFT en tournant,\npuis lâche pour déclencher le turbo."
@@ -638,12 +677,10 @@ func _ui() -> void:
 	_slider(left, "course_pouce", "Course du pouce", 50, 180, 5)
 	_resume = _button("Reprendre", Color("2f9e5b"), func(): _set_state(RACE if count <= 0.0 else COUNT))
 	left.add_child(_resume)
-	left.add_child(_button("Course : 3 tours, 3 adversaires", Color("f57c1f"), start_race.bind(false)))
-	_garage_btn = _button("Garage", Color("8a4fd0"), open_garage)
-	left.add_child(_garage_btn)
-	_wifi = _button("Jouer en Wi-Fi", Color("2f9e5b"), func(): _open_lobby())
-	left.add_child(_wifi)
-	left.add_child(_button("Contre-la-montre", Color("2f7fb8"), start_race.bind(true)))
+	_restart = _button("Recommencer", Color("f57c1f"), func(): start_race(solo))
+	left.add_child(_restart)
+	_leave = _button("Accueil", Color("4d4d61"), _to_menu)
+	left.add_child(_leave)
 
 	var right := VBoxContainer.new()
 	right.add_theme_constant_override("separation", 10)
@@ -661,7 +698,7 @@ func _ui() -> void:
 	_check(right, "suivre", "Caméra derrière la voiture")
 	_check(right, "boutons", "Deux flèches au lieu du volant")
 	_check(right, "son", "Son")
-	right.add_child(_button("Réglages d'origine", Color(0.3, 0.3, 0.38), func():
+	right.add_child(_button("Réglages d'origine", Color("4d4d61"), func():
 		cfg = DEFAULTS.duplicate()
 		for k in _sliders:
 			if _sliders[k] is HSlider:
@@ -743,6 +780,8 @@ func _apply_cfg() -> void:
 		cars[i].turn_rate = 2.0
 		cars[i].slide = 1.4
 	_level.text = "Adversaires  :  " + LEVELS[cfg.niveau]
+	_home.refresh()
+	AudioServer.set_bus_mute(0, not cfg.son)
 	pads.buttons = cfg.boutons
 	pads.height = cfg.commandes_y
 	pads.reach = cfg.course_pouce
@@ -775,7 +814,7 @@ func _save() -> void:
 func back(quit: bool) -> void:
 	if state == RACE or state == COUNT:
 		_set_state(PAUSE)
-	elif state == FINISH or state == LOBBY or state == GARAGE:
+	elif state in [FINISH, LOBBY, GARAGE, SETTINGS]:
 		_to_menu()
 	elif quit:
 		get_tree().quit()

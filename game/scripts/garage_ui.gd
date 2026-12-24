@@ -40,7 +40,7 @@ func _ready() -> void:
 	var end := HBoxContainer.new()
 	end.add_theme_constant_override("separation", 10)
 	v.add_child(end)
-	var back: Button = main._button("Menu", Color(0.3, 0.3, 0.38), func(): main._to_menu())
+	var back: Button = main._button("Accueil", Color(0.3, 0.3, 0.38), func(): main._to_menu())
 	back.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	end.add_child(back)
 	var go: Button = main._button("Faire la course", Color("f57c1f"), func(): main.start_race(false))

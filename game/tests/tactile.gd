@@ -57,11 +57,17 @@ func _go() -> void:
 	main.cfg.son = false
 	main._apply_cfg()
 	var start: Button
-	for b in main._panel.find_children("*", "Button", true, false):
-		if b.text == "Contre-la-montre": start = b
+	main._home.leave_splash()
+	await ticks(60)
+	finger(0, at(.72, .5), true); await ticks(6)
+	check("toucher la voiture à l'accueil : elle saute", main.car._body.position.y > 0.05)
+	finger(0, at(.72, .5), false); await ticks(3)
+	await shot("accueil")
+	for b in main._home.find_children("*", "Button", true, false):
+		if b.text == "Chrono": start = b
 	finger(0, center(start), true); await ticks(3)
 	finger(0, center(start), false); await ticks(3)
-	check("« Contre-la-montre » lance le décompte", main.state == 1)
+	check("« Chrono » lance le décompte", main.state == 1)
 	main.count = 0.01
 	await ticks(60)
 	check("la course démarre et la voiture avance seule", main.state == 2 and main.car.speed > 3)
