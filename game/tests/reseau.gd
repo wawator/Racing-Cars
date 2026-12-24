@@ -10,6 +10,7 @@ var t := 0.0
 var id := ""
 var done := false
 var joined := false
+var honked := false
 var maxerr := 0.0
 var heard := {}
 var shots := ""
@@ -74,11 +75,17 @@ func _tick() -> void:
 	if quits and main.race_time > 12.0:
 		print(id, " s'en va")
 		quit(0)
-	var all: bool = main.state == 4
+	if main.state == 2 and host and not honked and main.race_time > 0.5:
+		honked = true
+		main.honk_race()
+	var all: bool = main.state == 4 or main.state == 8
 	for c in main.field: all = all and c.finish_time >= 0.0
 	if all and not done:
 		done = true
-		await create_timer(1.0).timeout
+		await create_timer(1.5).timeout
+		if main.state != 8 or main.podium._list != main.standings(): print(id, " ECHEC : podium, état ", main.state)
+		print(id, " pièces %d, bonus %d" % [main._won, main._bonus])
+		if not host and not heard.has("klaxon"): print(id, " ECHEC : klaxon")
 		var s := ""
 		for c in main.standings():
 			s += " %s%s=%.1f" % [c.kind, c.look.paint, c.finish_time]

@@ -12,6 +12,7 @@ var item := ""               # surprise en réserve
 var has_items := false
 
 signal used
+signal honked
 var _touch := not Ordi.here()   # sur ordinateur, le volant n'apparaît qu'au premier toucher
 var _left := -1
 var _right := -1
@@ -32,6 +33,9 @@ func wheel_center() -> Vector2:
 func item_center() -> Vector2:
 	return Vector2(size.x - 165, minf(size.y * height + 20, size.y - 130) - 205)
 
+func horn_center() -> Vector2:
+	return item_center() + Vector2(-150, -10)
+
 func _unhandled_key_input(e: InputEvent) -> void:
 	if active and e.is_pressed() and not e.is_echo() and e.is_action("ui_up"):
 		used.emit()
@@ -49,6 +53,8 @@ func _unhandled_input(e: InputEvent) -> void:
 		_touch = true
 		if e.pressed and has_items and e.position.distance_to(item_center()) < 92.0:
 			used.emit()
+		elif e.pressed and e.position.distance_to(horn_center()) < 56.0:
+			honked.emit()
 		elif e.pressed:
 			if e.position.x < size.x * 0.5:
 				if _left == -1:
@@ -114,6 +120,11 @@ func _draw() -> void:
 	draw_arc(d, 84, 0, TAU, 64, Color(1, 1, 1, 0.45), 3, true)
 	var f := get_theme_default_font()
 	draw_string(f, d + Vector2(-80, 12), "DRIFT" if _touch else "ESPACE", HORIZONTAL_ALIGNMENT_CENTER, 160, 30, Color(1, 1, 1, 0.85))
+	if _touch:
+		var o := horn_center()
+		draw_circle(o, 44, w)
+		draw_arc(o, 44, 0, TAU, 40, Color(1, 1, 1, 0.3), 3, true)
+		draw_texture_rect(Deco.icon("klaxon"), Rect2(o - Vector2.ONE * 33, Vector2.ONE * 66), false, Color(1, 1, 1, 0.85))
 	if has_items:
 		var p := item_center()
 		draw_circle(p, 70, Color(1, 1, 1, 0.34) if item != "" else Color(1, 1, 1, 0.08))

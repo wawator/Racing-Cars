@@ -1,7 +1,7 @@
 extends Node3D
 ## Course en 3 tours (robots ou amis en Wi-Fi), contre-la-montre, menu de réglages.
 
-enum { MENU, COUNT, RACE, PAUSE, FINISH, LOBBY, GARAGE, SETTINGS }
+enum { MENU, COUNT, RACE, PAUSE, FINISH, LOBBY, GARAGE, SETTINGS, PODIUM }
 const LAPS := 3
 const LEVELS := ["FACILE", "NORMAL", "DIFFICILE"]
 const PACE := [0.86, 0.94, 0.965]      # vitesse des adversaires / vitesse du joueur
@@ -14,6 +14,17 @@ var cfg := DEFAULTS.duplicate()
 var best := 0.0                   # record de la carte en cours
 var bests := {}
 var surprises: Surprises
+var coins: Coins
+var podium: Podium
+var purse := 0                    # pièces en poche
+var owned := {}                   # articles débloqués, voir shop.gd
+var _paid := true                 # bonus d'arrivée déjà donné
+var _won := 0
+var _bonus := 0
+var _over := 0.0                  # temps écoulé depuis l'arrivée du joueur
+var _purse: HBoxContainer
+var _gain: Label
+var _last_honk := 0
 var _worlds := {}                 # cartes déjà construites
 var _scene: Scenery
 var garage := {}                  # apparence enregistrée de chaque voiture
@@ -101,7 +112,11 @@ func _ready() -> void:
 	net.lobby_changed.connect(func(): _fill_lobby())
 	net.found_changed.connect(func(): _fill_lobby())
 	net.started.connect(_net_race)
-	net.event.connect(func(s, w, d): surprises.heard(s, w, d))
+	net.event.connect(func(s, w, d):
+		if w != "klaxon":
+			surprises.heard(s, w, d)
+		elif s < net.cars_by_slot.size() and (state == PODIUM or net.cars_by_slot[s].pos.distance_to(car.pos) < 40.0):
+			sfx.honk(net.cars_by_slot[s].look))
 	net.taken_over.connect(_net_takeover)
 	net.closed.connect(func(why):
 		_lobby_note.text = why
@@ -114,6 +129,12 @@ func _ready() -> void:
 	surprises = Surprises.new()
 	surprises.main = self
 	add_child(surprises)
+	coins = Coins.new()
+	coins.main = self
+	add_child(coins)
+	podium = Podium.new()
+	podium.main = self
+	add_child(podium)
 	_ui()
 	_apply_cfg()
 	_grid(true)
@@ -185,6 +206,17 @@ func _use_map(m: String) -> void:
 	if _map:
 		_map.set_track(track)
 
+## Le décor laisse la place au podium, puis revient.
+func show_world(yes: bool) -> void:
+	for n: Node3D in [track, _scene, surprises]:
+		n.visible = yes
+	coins.visible = yes and coins.on
+	for c in cars:
+		c.wipe_skids()
+	if yes:
+		env.background_color = _scene.sky()
+		light()
+
 ## Ambiance de la carte : plein jour, ou chambre éclairée par la veilleuse.
 var power := [0.95, 0.42]
 func light() -> void:
@@ -219,7 +251,7 @@ func _grid(front := false) -> void:
 		rivals.shuffle()
 	for i in 4:
 		cars[i].remote = false
-		cars[i].set_look(garage[chosen] if i == 0 else Models.clean({"kind": rivals[i - 1]}))
+		cars[i].set_look(garage[chosen] if i == 0 else Models.clean({"kind": rivals[i - 1]}) if front else Models.robot(rivals[i - 1]))
 		cars[i].set_label("toi" if i == 0 else Models.NAMES[cars[i].kind], false)
 	_fun = cfg.surprises and not front
 	_apply_cfg()
@@ -240,12 +272,28 @@ func _line_up(order: Array[Car]) -> void:
 	lap_time = 0.0
 	race_time = 0.0
 	surprises.reset(_fun and not solo)
+	coins.reset(_racing_next)
+	_paid = not coins.on
+	_over = 0.0
 	_snap_camera()
 
+## Klaxon du joueur, entendu aussi par les amis proches.
+func honk_race() -> void:
+	if Time.get_ticks_msec() - _last_honk < 450:
+		return
+	_last_honk = Time.get_ticks_msec()
+	sfx.honk(car.look)
+	if net.active:
+		net.tell(net.cars_by_slot.find(car), "klaxon")
+
+var _loot: HBoxContainer             # pièces de la course, en haut à gauche
+var _racing_next := false         # vrai : on prépare une vraie course, avec des pièces
 func start_race(alone := false) -> void:
 	net.leave()
 	solo = alone
+	_racing_next = not alone
 	_grid()
+	_racing_next = false
 	_countdown()
 
 func _countdown() -> void:
@@ -276,7 +324,9 @@ func _net_race(roster: Array, speed: float, _n: int, map: String, fun: bool) -> 
 	base_speed = speed
 	_apply_cfg()
 	net.cars_by_slot = order
+	_racing_next = true
 	_line_up(order)
+	_racing_next = false
 	_countdown()
 
 ## Un joueur est parti : l'hôte confie sa voiture à un robot.
@@ -348,6 +398,8 @@ func _fill_lobby() -> void:
 			_lobby_list.add_child(b)
 
 func _set_state(s: int) -> void:
+	if s != PODIUM:
+		podium.close()
 	state = s
 	var hud := s == COUNT or s == RACE
 	_home.visible = s == MENU
@@ -355,7 +407,10 @@ func _set_state(s: int) -> void:
 	_panel_title.text = "PAUSE" if s == PAUSE else "RÉGLAGES"
 	_leave.text = "Accueil" if s == PAUSE else "Retour"
 	_restart.visible = s == PAUSE and not net.active
-	_results.visible = s == FINISH
+	# contre les robots, on file au podium ; à plusieurs, on attend les amis devant le classement
+	_results.visible = s == PODIUM or s == FINISH and net.active
+	_purse.visible = s in [MENU, GARAGE, PODIUM]
+	_purse.position.x = 60 if s != MENU else get_viewport().get_visible_rect().size.x - 250
 	_lobby.visible = s == LOBBY
 	_garage.visible = s == GARAGE
 	_again.visible = not net.active or net.hosting
@@ -366,8 +421,10 @@ func _set_state(s: int) -> void:
 	for n: CanvasItem in [_pause, _time, _info, _map]:
 		n.visible = hud
 	_rank.visible = hud and not solo
+	_loot.visible = hud and coins.on
 	pads.active = hud
 	if not hud:
+		_save()
 		pads.release_all()
 		_big.text = ""
 
@@ -385,8 +442,19 @@ func _physics_process(dt: float) -> void:
 				_big.text = str(ceili(count))
 				if ceili(count) != before:
 					sfx.shot("beep")
-		RACE, FINISH:
+		RACE:
 			_race(dt)
+		FINISH:
+			_over += dt
+			# seul contre les robots, la fin de leur course défile en accéléré
+			for k in 1 if net.active or _over < 1.5 else 5:
+				_race(dt)
+			_finish_line()
+		PODIUM:
+			# un ami attend peut-être encore notre temps d'arrivée
+			_net_tick += 1
+			if net.active and _net_tick % 12 == 0:
+				_net_send()
 		PAUSE:
 			# à plusieurs, la course continue pour les autres
 			if net.active:
@@ -430,6 +498,7 @@ func _race(dt: float) -> void:
 		for j in range(i + 1, field.size()):
 			Car.collide(field[i], field[j])
 	surprises.step(dt)
+	coins.step(dt)
 	for c in field:
 		if not solo and not c.remote and c.finish_time < 0.0 and c.progress >= LAPS * track.size():
 			c.finish_time = race_time
@@ -469,12 +538,45 @@ func _laps() -> void:
 		_buzz(120)
 		_set_state(FINISH)
 		_fill_results()
+		_big.text = "VICTOIRE !" if rank == 1 else "%s à l'arrivée !" % place_name(rank)
 		return
 	lap += 1
 	lap_time = 0.0
 	if not solo and lap == LAPS:
 		txt = "DERNIER TOUR !"
 	_flash(txt, 2.0)
+
+## Tout le monde est arrivé : place à la fête.
+func _finish_line() -> void:
+	if _over < 1.8 or not podium:
+		return
+	if not net.active and _over > 6.0:
+		# trop loin derrière : on estime son temps au lieu de faire attendre
+		for c in standings():
+			if c.finish_time < 0.0:
+				c.finish_time = race_time + maxf(LAPS * track.size() - c.progress, 1.0) * Track.STEP / (c.top_speed * 0.9)
+	for c in field:
+		if c.finish_time < 0.0:
+			return
+	rank = 1 + standings().find(car)
+	_reward()
+	podium.open(standings())
+	_set_state(PODIUM)
+	_fill_results()
+	sfx.shot("win" if rank == 1 else "end")
+	sfx.shot("crowd")
+	if rank == 1:
+		get_tree().create_timer(1.6).timeout.connect(func():
+			if state == PODIUM: sfx.honk(car.look))
+
+func _reward() -> void:
+	if _paid:
+		return
+	_paid = true
+	_won = coins.won
+	_bonus = Shop.bonus(rank, cfg.niveau)
+	purse += _bonus
+	_save()
 
 static func place_name(r: int) -> String:
 	return "1er" if r == 1 else "%de" % r
@@ -483,13 +585,15 @@ func _fill_results() -> void:
 	var l := standings()
 	_title.text = "VICTOIRE !" if rank == 1 else ("%s, on remet ça ?" if rank == l.size() else "%s, bien joué !") % place_name(rank)
 	for i in 4:
-		_rows[i].visible = i < l.size()
+		_rows[i].get_parent().visible = i < l.size()
 		if i >= l.size():
 			continue
 		var c := l[i]
-		_rows[i].text = "%s    %s%s    %s" % [place_name(i + 1), Models.NAMES[c.kind] if c == car else c.label, "  (toi)" if c == car else "",
+		_rows[i].text = "%s%s    %s" % [Models.NAMES[c.kind] if c == car else c.label, "  (toi)" if c == car else "",
 			fmt(c.finish_time) if c.finish_time >= 0.0 else "en course…"]
 		_rows[i].add_theme_color_override("font_color", Color("ffb066") if c == car else Color.WHITE)
+	_gain.get_parent().visible = state == PODIUM
+	_gain.text = "+%d ramassées   +%d d'arrivée" % [_won, _bonus]
 
 static func fmt(t: float) -> String:
 	return "%d:%05.2f" % [int(t) / 60, fmod(t, 60.0)]
@@ -503,6 +607,8 @@ func _flash(t: String, sec: float) -> void:
 # ---------------------------------------------------------------- caméra
 
 func _to_menu() -> void:
+	if state == FINISH:
+		_reward()
 	net.leave()
 	solo = false
 	_grid(true)
@@ -521,7 +627,7 @@ func _home_view(dt: float) -> void:
 func honk() -> void:
 	if _hop and _hop.is_running():
 		return
-	sfx.shot("horn", {"citadine": 1.25, "buggy": 0.95, "muscle": 0.75, "kart": 1.6, "glaces": 1.45, "police": 1.1}[car.kind])
+	sfx.honk(car.look)
 	_buzz(20)
 	_hop = create_tween().set_process_mode(Tween.TWEEN_PROCESS_PHYSICS)
 	var b := car._body
@@ -538,7 +644,19 @@ func open_garage() -> void:
 	_grid()
 	_orbit = _yaw + 2.6
 	_set_state(GARAGE)
-	_garage.refresh()
+	_garage.open()
+
+func has(key: String, i: int) -> bool:
+	return Shop.price(key, i) == 0 or owned.has(Shop.id(key, i))
+
+## Achat au garage ; faux s'il manque des pièces.
+func buy(key: String, i: int) -> bool:
+	if has(key, i) or purse < Shop.price(key, i):
+		return false
+	purse -= Shop.price(key, i)
+	owned[Shop.id(key, i)] = true
+	_save()
+	return true
 
 ## Appelé par le garage à chaque changement.
 func set_look(l: Dictionary) -> void:
@@ -565,11 +683,15 @@ func _garage_view(dt: float) -> void:
 	cam.look_at(p)
 
 func _process(dt: float) -> void:
+	(_purse.get_child(1) as Label).text = str(purse)
 	if state == MENU or state == SETTINGS:
 		_home_view(dt)
 		return
 	if state == GARAGE:
 		_garage_view(dt)
+		return
+	if state == PODIUM:
+		podium.view(cam)
 		return
 	cam.h_offset = 0.0
 	var p := car.get_global_transform_interpolated().origin
@@ -587,6 +709,8 @@ func _process(dt: float) -> void:
 	_time.text = fmt(lap_time)
 	_info.text = "Tour %s    Record %s" % [str(lap) if solo else "%d/%d" % [lap, LAPS], fmt(best) if best > 0.0 else "--"]
 	_rank.text = "%s / %d" % [place_name(rank), field.size()]
+	(_loot.get_child(1) as Label).text = str(coins.won)
+
 
 # ---------------------------------------------------------------- interface
 
@@ -598,6 +722,27 @@ func _label(sz: int, parent: Node) -> Label:
 	l.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	parent.add_child(l)
 	return l
+
+func _image(p: Node, icon: String, sz: float) -> TextureRect:
+	var r := TextureRect.new()
+	r.texture = Deco.icon(icon)
+	r.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	r.custom_minimum_size = Vector2.ONE * sz
+	r.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	r.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	p.add_child(r)
+	return r
+
+## Une pièce suivie d'un nombre.
+func _coin_line(p: Node, sz: float) -> HBoxContainer:
+	var h := HBoxContainer.new()
+	h.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	h.add_theme_constant_override("separation", 10)
+	p.add_child(h)
+	_image(h, "piece", sz)
+	var l := _label(int(sz * 0.72), h)
+	l.add_theme_color_override("font_color", Color("ffd35a"))
+	return h
 
 func _style(c: Color, r := 22) -> StyleBoxFlat:
 	var s := StyleBoxFlat.new()
@@ -626,6 +771,7 @@ func _ui() -> void:
 	pads = Pads.new()
 	pads.car = car
 	pads.used.connect(func(): surprises.use(car))
+	pads.honked.connect(honk_race)
 	ui.add_child(pads)
 	_time = _label(52, ui)
 	_time.position = Vector2(60, 18)
@@ -646,6 +792,8 @@ func _ui() -> void:
 	_rank = _label(60, ui)
 	_rank.position = Vector2(60, 120)
 	_rank.add_theme_color_override("font_color", Color("ffd35a"))
+	_loot = _coin_line(ui, 40)
+	_loot.position = Vector2(60, 200)
 	_map = Minimap.new()
 	_map.track = track
 	_map.cars = cars
@@ -657,19 +805,34 @@ func _ui() -> void:
 	_results = PanelContainer.new()
 	_results.add_theme_stylebox_override("panel", _style(Color(0.12, 0.11, 0.17, 0.93), 30))
 	ui.add_child(_results)
-	_results.set_anchors_and_offsets_preset(Control.PRESET_CENTER)
-	_results.grow_horizontal = Control.GROW_DIRECTION_BOTH
+	_results.set_anchors_and_offsets_preset(Control.PRESET_CENTER_RIGHT)
+	_results.grow_horizontal = Control.GROW_DIRECTION_BEGIN
+	_results.offset_right = -50
 	_results.grow_vertical = Control.GROW_DIRECTION_BOTH
 	var rv := VBoxContainer.new()
 	rv.add_theme_constant_override("separation", 14)
-	rv.custom_minimum_size.x = 620
+	rv.custom_minimum_size.x = 580
 	_results.add_child(rv)
 	_title = _label(56, rv)
 	_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	for i in 4:
-		var l := _label(32, rv)
+		var h := HBoxContainer.new()
+		h.add_theme_constant_override("separation", 14)
+		rv.add_child(h)
+		if i < 3:
+			_image(h, ["or", "argent", "bronze"][i], 58)
+		else:
+			var four := _label(30, h)
+			four.text = "4e"
+			four.custom_minimum_size.x = 58
+			four.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		var l := _label(29, h)
 		l.add_theme_constant_override("outline_size", 0)
 		_rows.append(l)
+	var gh := _coin_line(rv, 48)
+	gh.alignment = BoxContainer.ALIGNMENT_CENTER
+	_gain = gh.get_child(1)
+	_gain.add_theme_font_size_override("font_size", 27)
 	_again = _button("Rejouer", Color("f57c1f"), func():
 		if net.active: net.start(cfg.vitesse, cfg.carte, cfg.surprises)
 		else: start_race(false))
@@ -738,6 +901,9 @@ func _ui() -> void:
 	_home = Home.new()
 	_home.main = self
 	ui.add_child(_home)
+	_purse = _coin_line(ui, 60)
+	_purse.position = Vector2(60, 22)
+	ui.move_child(_purse, _home.get_index())
 
 	_panel = PanelContainer.new()
 	_panel.add_theme_stylebox_override("panel", _style(Color(0.12, 0.11, 0.17, 0.93), 30))
@@ -884,6 +1050,9 @@ func _load() -> void:
 		for k in Models.KINDS:
 			garage[k] = Models.clean(f.get_value("garage", k, garage[k]))
 			garage[k].kind = k
+		purse = maxi(int(f.get_value("jeu", "pieces", 0)), 0)
+		for a in f.get_value("garage", "debloque", []):
+			owned[str(a)] = true
 		chosen = Models.clean({"kind": f.get_value("garage", "choix", "citadine")}).kind
 		for m in Track.MAPS:
 			bests[m] = f.get_value("jeu", "record2_" + m, 0.0)
@@ -896,6 +1065,8 @@ func _save() -> void:
 	for m in bests:
 		f.set_value("jeu", "record2_" + m, bests[m])
 	f.set_value("garage", "choix", chosen)
+	f.set_value("garage", "debloque", owned.keys())
+	f.set_value("jeu", "pieces", purse)
 	for k in garage:
 		f.set_value("garage", k, garage[k])
 	for k in cfg:
@@ -906,7 +1077,7 @@ func _save() -> void:
 func back(quit: bool) -> void:
 	if state == RACE or state == COUNT:
 		_set_state(PAUSE)
-	elif state in [FINISH, LOBBY, GARAGE, SETTINGS]:
+	elif state in [FINISH, PODIUM, LOBBY, GARAGE, SETTINGS]:
 		_to_menu()
 	elif quit:
 		get_tree().quit()

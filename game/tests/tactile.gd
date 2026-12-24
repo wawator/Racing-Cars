@@ -130,7 +130,12 @@ func _go() -> void:
 	finger(1, at(.9, .7), true); await ticks(3)
 	finger(2, where, true); await ticks(3)
 	check("un doigt lance la surprise, l'autre garde DRIFT", main.car.popcorn > 2.0 and main.car.item == "" and main.pads.drift())
-	finger(2, where, false); finger(1, at(.9, .7), false); await ticks(2)
+	finger(2, where, false); await ticks(2)
+	var horn: Vector2 = root.get_final_transform() * main.pads.horn_center()
+	main._last_honk = -9999
+	finger(2, horn, true); await ticks(3)
+	check("klaxon au doigt", main._last_honk > 0 and main.sfx._shots.horn.playing)
+	finger(2, horn, false); finger(1, at(.9, .7), false); await ticks(2)
 	main.car.shield = 0.0; main.car.slip_up()
 	check("peau de banane : tête-à-queue", main.car.spin > 1.0)
 	main.car.spin = 0.0; main.car.shield = 5.0; main.car.slip_up()

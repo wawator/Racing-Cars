@@ -11,9 +11,14 @@ const KINDS := ["citadine", "buggy", "muscle", "kart", "glaces", "police"]
 const PAINTS := [Color.WHITE, Color("e5322d"), Color("f57c1f"), Color("ffc21f"), Color("5fbf3a"), Color("22b8a6"),
 	Color("2f86e0"), Color("7b3fc4"), Color("f06fa8"), Color("f4f2ec"), Color("2b2d36")]
 const HELMETS := {"citadine": Color("f4f2ec"), "buggy": Color("55b82e"), "muscle": Color("f4f2ec"), "kart": Color("ffc21f"), "glaces": Color("f06fa8"), "police": Color("2f86e0")}
-const RIMS := ["Origine", "Étoile", "Pleine", "Or"]
+## Peintures de la boutique, à la suite des autres : or, arc-en-ciel, galaxie.
+const SPECIALS := [Color("f0b429"), Color("ff6fa5"), Color("3b1d6e")]
+const RIMS := ["Origine", "Étoile", "Pleine", "Or", "Néon", "Fleur"]
+const HATS := ["Aucun", "Casquette", "Couronne", "Haut-de-forme", "Viking", "Hélice", "Fête"]
+const HORNS := ["Origine", "Pouêt", "Canard", "Vache", "Pin-pon", "Fanfare"]
+const CLOSED := ["glaces", "police"]     # vitres fermées : on ne voit pas le pilote
 const WINGS := ["Origine", "Sport", "Géant"]
-const LOOK := {"kind": "citadine", "paint": 0, "rim": 0, "wing": 0, "helmet": 0, "open": false}
+const LOOK := {"kind": "citadine", "paint": 0, "rim": 0, "wing": 0, "helmet": 0, "open": false, "hat": 0, "horn": 0}
 ## Caractère de chaque voiture, en multiples des réglages du joueur.
 const STATS := {
 	"citadine": {"speed": 1.0, "turn": 1.0, "slide": 1.0, "gain": 1.0, "dirt": 0.6, "dots": [2, 3, 1], "txt": "Facile et stable, idéale pour débuter"},
@@ -31,14 +36,22 @@ static func clean(l) -> Dictionary:
 		return o
 	if l.get("kind") in KINDS:
 		o.kind = l.kind
-	for k: String in {"paint": PAINTS, "rim": RIMS, "wing": WINGS, "helmet": PAINTS}:
-		var n: int = {"paint": PAINTS, "rim": RIMS, "wing": WINGS, "helmet": PAINTS}[k].size()
+	var sizes := {"paint": PAINTS.size() + SPECIALS.size(), "rim": RIMS.size(), "wing": WINGS.size(),
+		"helmet": PAINTS.size(), "hat": HATS.size(), "horn": HORNS.size()}
+	for k: String in sizes:
 		if l.get(k) is int:
-			o[k] = clampi(l[k], 0, n - 1)
+			o[k] = clampi(l[k], 0, sizes[k] - 1)
 	o.open = l.get("open") is bool and l.open
 	return o
 
+## Voiture d'un robot : parfois avec un chapeau, pour donner envie.
+static func robot(k: String) -> Dictionary:
+	var hat := randi_range(1, HATS.size() - 1) if randf() < 0.5 and not k in CLOSED else 0
+	return clean({"kind": k, "hat": hat, "open": hat > 0})
+
 static func paint_of(l: Dictionary) -> Color:
+	if l.paint >= PAINTS.size():
+		return SPECIALS[l.paint - PAINTS.size()]
 	return COLORS[l.kind] if l.paint == 0 else PAINTS[l.paint]
 
 static func helmet_of(l: Dictionary) -> Color:
@@ -120,14 +133,71 @@ static func bar(parent: Node3D, m: Material, a: Vector3, b: Vector3, r := 0.05) 
 	mi.basis = Basis(x * r * 2, d, x.cross(y) * r * 2)
 
 ## Petit pilote : combinaison blanche, gros casque, visière noire.
-static func pilot(body: Node3D, p: Vector3, helmet: Color, s := 1.0) -> void:
+static func pilot(body: Node3D, p: Vector3, helmet: Color, s := 1.0, wear := 0) -> void:
 	var white := mat(Color("f4f4f0"), 0.6)
 	part(body, ball(), white, p, Vector3(0.46, 0.5, 0.4) * s)
 	part(body, ball(), mat(helmet, 0.2), p + Vector3(0, 0.42, 0) * s, Vector3.ONE * 0.56 * s)
 	part(body, ball(), mat(Color("0c0d12"), 0.08), p + Vector3(0, 0.42, 0.07) * s, Vector3(0.5, 0.26, 0.5) * s)
-	part(body, rounded(), white, p + Vector3(0, 0.66, -0.02) * s, Vector3(0.1, 0.1, 0.42) * s)
+	if wear > 0:
+		_hat(body, p + Vector3(0, 0.58, 0) * s, wear, s * 1.2)
+	else:
+		part(body, rounded(), white, p + Vector3(0, 0.66, -0.02) * s, Vector3(0.1, 0.1, 0.42) * s)
 	for x: float in [-1.0, 1.0]:
 		part(body, ball(), white, p + Vector3(x * 0.24, 0.05, 0.2) * s, Vector3(0.16, 0.16, 0.42) * s)
+
+## Chapeaux de la boutique ; `p` est le haut du casque.
+static func _hat(body: Node3D, p: Vector3, i: int, s: float) -> void:
+	var n := Node3D.new()
+	n.position = p
+	n.scale = Vector3.ONE * s
+	n.rotation.x = -0.12
+	body.add_child(n)
+	var red := mat(Color("e02b2b"), 0.6)
+	var gold := mat(Color("ffbe2b"), 0.2, 0.15)
+	match i:
+		1:
+			part(n, ball(), red, Vector3(0, 0.0, -0.02), Vector3(0.58, 0.48, 0.6))
+			part(n, ball(), red, Vector3(0, 0.03, 0.34), Vector3(0.5, 0.08, 0.5), Vector3(0.15, 0, 0))
+			part(n, ball(), red, Vector3(0, 0.24, -0.02), Vector3.ONE * 0.07)
+		2:
+			part(n, Scenery.lathe([Vector2(0.25, 0), Vector2(0.28, 0.0), Vector2(0.3, 0.17), Vector2(0.27, 0.17)], 24), gold, Vector3(0, -0.02, 0))
+			part(n, ball(), mat(Color("a3152a"), 0.9), Vector3(0, 0.08, 0), Vector3(0.52, 0.24, 0.52))
+			var tip := Scenery.lathe([Vector2(0.085, 0), Vector2(0, 0.24)], 8)
+			for k in 7:
+				var q := Vector3(0, 0, 0.28).rotated(Vector3.UP, TAU * k / 7)
+				part(n, tip, gold, q + Vector3(0, 0.12, 0))
+				part(n, ball(), red if k % 2 else gold, q * 1.02 + Vector3(0, 0.37, 0), Vector3.ONE * 0.08)
+		3:
+			var black := mat(Color("1d1e26"), 0.35)
+			part(n, cyl(), black, Vector3(0, 0.05, 0), Vector3(0.8, 0.05, 0.8))
+			part(n, Scenery.lathe([Vector2(0.24, 0), Vector2(0.23, 0.2), Vector2(0.28, 0.48), Vector2(0, 0.49)], 24), black, Vector3(0, 0.06, 0))
+			part(n, cyl(), mat(Color("8a3fd0"), 0.5), Vector3(0, 0.13, 0), Vector3(0.5, 0.11, 0.5))
+		4:
+			var steel := mat(Color("aeb7c4"), 0.25)
+			part(n, ball(), steel, Vector3(0, -0.02, 0), Vector3(0.64, 0.56, 0.64))
+			part(n, rounded(), mat(Color("6d7685"), 0.3), Vector3(0, 0.02, 0), Vector3(0.08, 0.52, 0.67))
+			for x: float in [-1.0, 1.0]:
+				bar(n, mat(Color("f3e3bd"), 0.4), Vector3(x * 0.28, 0.05, 0), Vector3(x * 0.46, 0.13, 0), 0.085)
+				bar(n, mat(Color("f3e3bd"), 0.4), Vector3(x * 0.45, 0.11, 0), Vector3(x * 0.53, 0.3, 0), 0.066)
+				bar(n, mat(Color("e2c98f"), 0.4), Vector3(x * 0.53, 0.28, 0), Vector3(x * 0.49, 0.46, 0), 0.036)
+		5:
+			for k in 3:
+				# trois couleurs, en quartiers
+				part(n, ball(), mat([Color("2f86e0"), Color("ffc21f"), Color("e02b2b")][k], 0.6), Vector3([-0.04, 0.0, 0.04][k], [0.0, 0.012, 0.0][k], 0), Vector3([0.54, 0.26, 0.54][k], 0.5, 0.61))
+			bar(n, gold, Vector3(0, 0.22, 0), Vector3(0, 0.4, 0), 0.025)
+			var h := Node3D.new()
+			h.position.y = 0.4
+			n.add_child(h)
+			for x: float in [-1.0, 1.0]:
+				part(h, ball(), red, Vector3(x * 0.22, 0, 0), Vector3(0.42, 0.035, 0.13), Vector3(x * 0.3, 0, 0))
+			body.set_meta("helice", h)
+		6:
+			var pink := mat(Color("ff5fa8"), 0.5)
+			var yellow := mat(Color("ffd23a"), 0.5)
+			for k in 5:
+				var a := 0.27 * (1.0 - k / 5.0)
+				part(n, Scenery.lathe([Vector2(a, 0), Vector2(a - 0.054, 0.13)], 20), yellow if k % 2 else pink, Vector3(0, 0.04 + k * 0.13, 0))
+			part(n, ball(), mat(Color.WHITE, 0.9), Vector3(0, 0.71, 0), Vector3.ONE * 0.18)
 
 static func build(l: Dictionary, body: Node3D) -> Array:
 	var paint := mat(paint_of(l), 0.28)
@@ -136,14 +206,14 @@ static func build(l: Dictionary, body: Node3D) -> Array:
 	match l.kind:
 		"buggy":
 			_wing(body, paint, l.wing, 1.15, -1.1, 1.4)
-			pilot(body, Vector3(0, 0.93, -0.1), helmet_of(l), 0.8)
+			pilot(body, Vector3(0, 0.93, -0.1), helmet_of(l), 0.8, l.hat)
 		"muscle":
 			_wing(body, paint, l.wing, 1.15, -1.2, 1.5)
 			if l.open:
 				_sunroof(body, l, Vector3(0, 1.24, -0.42))
 		"kart":
 			_wing(body, paint, l.wing, 0.85, -1.15, 1.3)
-			pilot(body, Vector3(0, 0.62, -0.12), helmet_of(l), 0.95)
+			pilot(body, Vector3(0, 0.62, -0.12), helmet_of(l), 0.95, l.hat)
 		"glaces":
 			_wing(body, paint, l.wing, 1.78, -1.0, 1.35)
 			var cone := part(body, load("res://assets/cars/glaces-cornet.obj"), m, Vector3.ZERO)
@@ -196,6 +266,21 @@ static func wheel(hub: Node3D, r: float, w: float, l: Dictionary) -> void:
 	var dark := mat(Color("23252c"), 0.8)
 	part(hub, tyre(), dark, Vector3.ZERO, Vector3(w, d, d))
 	var c := mat(Color("eab02c"), 0.25, 0.0, 0.35) if l.rim == 3 else mat(Color("e4e8ee"), 0.25, 0.0, 0.3)
+	if l.rim == 4:
+		# néon : anneau et rayons lumineux
+		var glow := mat(Color("25e0ff"), 0.3, 1.3)
+		part(hub, cyl(), glow, Vector3.ZERO, Vector3(d * 0.76, w * 1.03, d * 0.76), flat)
+		part(hub, cyl(), mat(Color("14151a"), 0.9), Vector3.ZERO, Vector3(d * 0.64, w * 1.06, d * 0.64), flat)
+		for k in 3:
+			part(hub, rounded(), glow, Vector3.ZERO, Vector3(w * 1.1, d * 0.6, d * 0.07), Vector3(PI * k / 3.0, 0, 0))
+		return
+	if l.rim == 5:
+		part(hub, cyl(), mat(Color("49b84f"), 0.6), Vector3.ZERO, Vector3(d * 0.74, w * 1.02, d * 0.74), flat)
+		for k in 5:
+			var a := TAU * k / 5.0
+			part(hub, ball(), mat(Color.WHITE, 0.6), Vector3(0, cos(a), sin(a)) * d * 0.2, Vector3(w * 1.14, d * 0.27, d * 0.27))
+		part(hub, cyl(), mat(Color("ffc21f"), 0.5), Vector3.ZERO, Vector3(d * 0.22, w * 1.2, d * 0.22), flat)
+		return
 	if l.rim == 2:
 		part(hub, cyl(), c, Vector3.ZERO, Vector3(d * 0.74, w * 1.08, d * 0.74), flat)
 		part(hub, cyl(), dark, Vector3.ZERO, Vector3(d * 0.5, w * 1.1, d * 0.5), flat)
@@ -212,7 +297,7 @@ static func wheel(hub: Node3D, r: float, w: float, l: Dictionary) -> void:
 ## Toit ouvrant : le pilote dépasse, visible depuis la caméra de course.
 static func _sunroof(b: Node3D, l: Dictionary, p: Vector3) -> void:
 	part(b, cyl(), mat(Color("15161b"), 0.8), p, Vector3(0.74, 0.06, 0.74))
-	pilot(b, p - Vector3(0, 0.08, 0), helmet_of(l), 0.92)
+	pilot(b, p - Vector3(0, 0.08, 0), helmet_of(l), 0.92, l.hat)
 
 ## Voitures fabriquées avec Higgsfield, découpées par tools/decouper.py, et leur peinture d'origine.
 const SCULPTED := {
@@ -238,6 +323,7 @@ static func skin(id: String, l := {}) -> ShaderMaterial:
 	if not l.is_empty() and (l.paint != 0 or id == "muscle"):
 		m.set_shader_parameter("repaint", true)
 		m.set_shader_parameter("paint", paint_of(l))
+		m.set_shader_parameter("special", maxi(l.paint - PAINTS.size() + 1, 0))
 	return m
 
 ## Pneu aux épaules arrondies, axe X, diamètre et largeur 1.

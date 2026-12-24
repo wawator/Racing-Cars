@@ -396,6 +396,7 @@ func _trinkets(dt: float) -> void:
 		_wob = (_wob + _wobv * dt).clampf(-0.35, 0.35)
 		_body.get_meta("cornet").rotation = Vector3(_wob.x, 0, _wob.y)
 	_last_speed = speed
+	_whirl(dt)
 	if _body.has_meta("gyro"):
 		var on := Time.get_ticks_msec() % 500 < 250
 		var l: Array = _body.get_meta("gyro")
@@ -494,6 +495,37 @@ void fragment(){
 func set_label(t: String, shown: bool) -> void:
 	label = t
 	_tag.text = t if shown else ""
+
+## Fin de course : plus de fumée, d'étincelles, de bulle ni de phares au sol.
+func rest() -> void:
+	clear_items()
+	speed = 0.0
+	boost = 0.0
+	drifting = false
+	for p in _smoke + _sparks + _flames + [_corn]:
+		p.emitting = false
+	_bubble.visible = false
+	if _beam:
+		_beam.visible = false
+	_body.rotation = Vector3.ZERO
+
+## Placée à la main, sur le podium : la carrosserie danse, les roues tournent.
+func pose(p: Vector3, yaw: float, tilt: Vector3, time: float) -> void:
+	position = p
+	basis = Basis(Vector3.UP, yaw).scaled(Vector3.ONE * SIZE)
+	_body.rotation = tilt
+	for i in 4:
+		_wheels[i].rotation = Vector3(0, sin(time * 3.0) * 0.4 if i < 2 else 0.0, 0)
+	_whirl(0.03)
+	if _body.has_meta("gyro"):
+		var l: Array = _body.get_meta("gyro")
+		l[0].visible = fmod(time, 0.5) < 0.25
+		l[1].visible = not l[0].visible
+
+## Hélice du chapeau, plus rapide avec la voiture.
+func _whirl(dt: float) -> void:
+	if _body.has_meta("helice"):
+		(_body.get_meta("helice") as Node3D).rotation.y += dt * (6.0 + speed * 1.2)
 
 func _build() -> void:
 	_body = Node3D.new()

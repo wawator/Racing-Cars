@@ -16,7 +16,7 @@ signal taken_over(slot: int)
 
 const PORT := 24555
 const ASK_PORT := 24556
-const VERSION := 8
+const VERSION := 9
 const ASK := "MINIDRIFT?"
 
 var active := false
@@ -180,7 +180,7 @@ func start(speed: float, map := "cuisine", fun := true) -> void:
 	var r := []
 	while robots and r.size() + humans.size() < 4:
 		var k: String = free.pop_front()
-		r.append({"peer": 1, "name": Models.NAMES[k], "look": Models.clean({"kind": k}), "robot": true})
+		r.append({"peer": 1, "name": Models.NAMES[k], "look": Models.robot(k), "robot": true})
 	r.append_array(humans)       # les robots partent devant, comme en solo
 	_start.rpc(r, speed, race + 1, map, fun)
 

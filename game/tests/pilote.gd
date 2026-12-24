@@ -5,6 +5,7 @@ extends SceneTree
 
 var main
 var solo := false
+var start_purse := 0
 var ride := "citadine"
 var level := 1
 var shots := ""
@@ -90,6 +91,7 @@ func _go() -> void:
 	for c in main.cars:
 		c.landed.connect(func(_v): jumps += 1)
 		c.spun.connect(func(): spins += 1)
+	start_purse = main.purse
 	main.start_race(solo)
 	if main.track.map != card: fail("mauvaise carte")
 	if main.surprises.on == solo and items: fail("surprises au mauvais moment")
@@ -129,15 +131,28 @@ func _tick() -> void:
 					if absf(main.cars[i].alt - main.cars[j].alt) > 0.8: above[i * 4 + j] = t
 					if t - above.get(i * 4 + j, -9.0) < 0.15: continue
 					overlap = maxf(overlap, 2 * Car.RADIUS - main.cars[i].pos.distance_to(main.cars[j].pos))
-	if main.state == 4:
+	if main.state == 4 or main.state == 8:
 		if after == 0.0: laps.append(last_time)
 		after += 1.0 / Engine.physics_ticks_per_second
 		var all := true
 		for c in main.cars: all = all and c.finish_time >= 0.0
 		if after > 1.0 and shots != "": shot("arrivee"); quit(); return
-		if all: _end()
+		if all and main.state == 8:
+			_end()
 	elif solo and laps.size() == 3: _end()
 	if t > 170.0: fail("course non terminée en 170 s"); _end()
+
+## Podium : bon ordre, bonus donné une seule fois, puis retour au décor.
+func _party() -> void:
+	var p: Podium = main.podium
+	if not p.on or main.track.visible or p._list[main.rank - 1] != main.car: fail("podium")
+	if main.purse != start_purse + main.coins.won + Shop.bonus(main.rank, level): fail("compte des pièces")
+	print("   pièces : %d ramassées sur %d par tour, bonus %d" % [main.coins.won, main.coins.spots.size(), Shop.bonus(main.rank, level)])
+	var got: int = main.purse
+	var order: Array = main.standings()
+	main._to_menu()
+	if p.on or not main.track.visible or main.purse != got: fail("sortie du podium")
+	for c in order: if c.position.distance_to(Vector3(c.pos.x, 0.08, c.pos.y)) > 0.1: fail("voiture restée sur le podium")
 
 func _end() -> void:
 	physics_frame.disconnect(_tick)
@@ -151,6 +166,7 @@ func _end() -> void:
 		if main.standings()[main.rank - 1] != main.car: fail("place affichée fausse")
 		print("   chocs du robot %d, remises en piste %d, chevauchement max %.2f, places à chaque tour %s" % [bumps, respawns, overlap, ranks])
 		if overlap > 0.8: fail("voitures l'une dans l'autre")
+	if main.state == 8: _party()
 	print("   carte %s : sauts %d, glissades sur banane %d, surprises du joueur %d, ketchup %.1f s" % [card, jumps, spins, used, blind / 120.0])
 	if low > 0.88: fail("voiture trop près du bord bas")
 	print("RESULTAT : " + ("OK" if ok else "ECHEC"))
