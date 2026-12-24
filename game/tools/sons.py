@@ -7,7 +7,7 @@ from scipy.signal import butter, sosfilt, resample
 
 R = 44100
 ICI = os.path.dirname(os.path.abspath(__file__))
-SRC, DST = ICI + "/../../modeles/sons/", ICI + "/../assets/sons/"
+SRC, DST = ICI + "/../modeles/sons/", ICI + "/../assets/sons/"
 os.makedirs(DST, exist_ok=True)
 rng = np.random.default_rng(7)
 
