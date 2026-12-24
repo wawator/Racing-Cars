@@ -1,6 +1,6 @@
 # Brief : jeu de petites voitures (v1.2)
 
-Statut : **prototype 0.14 (podium, pièces et boutique) à tester** (voir `game/`).
+Statut : **prototype 0.15 (nouveaux bruitages et musique) à tester** (voir `game/`).
 ✅ = décidé par toi · 💡 = proposition à valider
 
 ## En une phrase

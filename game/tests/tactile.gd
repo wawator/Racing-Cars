@@ -121,7 +121,8 @@ func _go() -> void:
 	await ticks(60)
 	await shot("camera-derriere")
 	main._sliders.suivre.button_pressed = false
-	main._sliders.son.button_pressed = true
+	main.cfg.son = true; main.cfg.musique = true; main._apply_cfg()
+	main._sliders.musique.set_pressed_no_signal(true)
 	main.start_race(false); main.count = 0.01
 	await ticks(40)
 	check("rond des surprises présent en course", main.pads.has_items and main.surprises.boxes.size() == main.track.info.boxes.size() * 3)
@@ -133,7 +134,14 @@ func _go() -> void:
 	finger(2, where, false); await ticks(2)
 	var horn: Vector2 = root.get_final_transform() * main.pads.horn_center()
 	main._last_honk = -9999
+	main.car.look.horn = 0
 	finger(2, horn, true); await ticks(3)
+	for n in Sfx.SHOTS: check("son " + n, main.sfx._shots[n].stream != null and main.sfx._shots[n].stream.get_length() > 0.1)
+	check("musique en marche", main.sfx._music.playing and main.sfx._music.stream.loop)
+	main._sliders.musique.button_pressed = false
+	check("musique coupée, sons gardés", not main.sfx._music.playing and not AudioServer.is_bus_mute(0))
+	main._sliders.musique.button_pressed = true
+	check("musique relancée", main.sfx._music.playing)
 	check("klaxon au doigt", main._last_honk > 0 and main.sfx._shots.horn.playing)
 	finger(2, horn, false); finger(1, at(.9, .7), false); await ticks(2)
 	main.car.shield = 0.0; main.car.slip_up()

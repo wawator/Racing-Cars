@@ -7,7 +7,7 @@ const LEVELS := ["FACILE", "NORMAL", "DIFFICILE"]
 const PACE := [0.86, 0.94, 0.965]      # vitesse des adversaires / vitesse du joueur
 const SAVE := "user://reglages.cfg"
 const DEFAULTS := {"vitesse": 20.0, "direction": 2.0, "glisse": 1.5, "zoom": 1.2, "suivre": true, "boutons": false,
-	"commandes_y": 0.7, "course_pouce": 100.0, "son": true, "niveau": 1,
+	"commandes_y": 0.7, "course_pouce": 100.0, "son": true, "musique": true, "niveau": 1,
 	"carte": "cuisine", "surprises": true}
 
 var cfg := DEFAULTS.duplicate()
@@ -123,8 +123,8 @@ func _ready() -> void:
 		_open_lobby(false))
 	car.boosted.connect(func(_l): sfx.shot("boost"); _buzz(45))
 	car.level_up.connect(func(l): sfx.shot("level%d" % l); _buzz(14))
-	car.bumped.connect(func(s): sfx.shot("bump"); _buzz(25); _shake = minf(s * 0.04, 0.4))
-	car.landed.connect(func(_v): sfx.shot("bump", 0.8); _buzz(30); _shake = 0.25)
+	car.bumped.connect(func(s): sfx.shot("bump", randf_range(0.92, 1.12)); _buzz(25); _shake = minf(s * 0.04, 0.4))
+	car.landed.connect(func(_v): sfx.shot("bump", 0.75); _buzz(30); _shake = 0.25)
 	car.spun.connect(func(): sfx.shot("slip"); _buzz(80))
 	surprises = Surprises.new()
 	surprises.main = self
@@ -423,6 +423,7 @@ func _set_state(s: int) -> void:
 	_rank.visible = hud and not solo
 	_loot.visible = hud and coins.on
 	pads.active = hud
+	_sing()
 	if not hud:
 		_save()
 		pads.release_all()
@@ -441,7 +442,7 @@ func _physics_process(dt: float) -> void:
 			else:
 				_big.text = str(ceili(count))
 				if ceili(count) != before:
-					sfx.shot("beep")
+					sfx.shot("count")
 		RACE:
 			_race(dt)
 		FINISH:
@@ -543,6 +544,7 @@ func _laps() -> void:
 	lap += 1
 	lap_time = 0.0
 	if not solo and lap == LAPS:
+		_sing()
 		txt = "DERNIER TOUR !"
 	_flash(txt, 2.0)
 
@@ -568,6 +570,12 @@ func _finish_line() -> void:
 	if rank == 1:
 		get_tree().create_timer(1.6).timeout.connect(func():
 			if state == PODIUM: sfx.honk(car.look))
+
+## La musique : discrète dans les menus, plus vive au dernier tour, muette pendant la fanfare.
+func _sing() -> void:
+	var on: bool = cfg.son and cfg.musique
+	var last: bool = state in [RACE, PAUSE] and not solo and lap == LAPS
+	sfx.sing(on and state != PODIUM, -13.0 if state in [RACE, COUNT, FINISH] else -20.0, 1.06 if last else 1.0)
 
 func _reward() -> void:
 	if _paid:
@@ -950,7 +958,12 @@ func _ui() -> void:
 	_slider(right, "zoom", "Recul caméra", 0.6, 1.6, 0.1)
 	_check(right, "suivre", "Caméra derrière la voiture")
 	_check(right, "boutons", "Deux flèches au lieu du volant")
-	_check(right, "son", "Son")
+	var both := HBoxContainer.new()
+	both.add_theme_constant_override("separation", 10)
+	right.add_child(both)
+	for k: String in ["son", "musique"]:
+		_check(both, k, k.capitalize())
+		_sliders[k].size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	right.add_child(_button("Réglages d'origine", Color("4d4d61"), func():
 		var here: String = cfg.carte
 		cfg = DEFAULTS.duplicate()
@@ -1037,6 +1050,7 @@ func _apply_cfg() -> void:
 	_level.text = "Adversaires  :  " + LEVELS[cfg.niveau]
 	_home.refresh()
 	AudioServer.set_bus_mute(0, not cfg.son)
+	_sing()
 	pads.buttons = cfg.boutons
 	pads.height = cfg.commandes_y
 	pads.reach = cfg.course_pouce

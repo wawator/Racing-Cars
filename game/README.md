@@ -1,4 +1,4 @@
-# Mini Drift, prototype 0.14
+# Mini Drift, prototype 0.15
 
 Course en 3 tours contre 3 adversaires ou contre-la-montre, sur quatre cartes (la cuisine, le jardin, la salle de bain, la chambre la nuit), avec des boîtes surprises. Godot 4.7.2, tout est dessiné et sonorisé par le code.
 
@@ -17,6 +17,7 @@ Course en 3 tours contre 3 adversaires ou contre-la-montre, sur quatre cartes (l
 - `tools/decouper.py` : prépare une voiture de `modeles/` pour le jeu (roues, galerie, zones à repeindre)
 - `scripts/garage_ui.gd` : le garage (choix et personnalisation)
 - `scripts/net.gd` : parties à plusieurs sur le même Wi-Fi (sans internet ni serveur)
+- `scripts/sfx.gd` : bruitages et musique ; `tools/sons.py` prépare `modeles/sons/` vers `assets/sons/`
 - `scripts/coins.gd` : pièces sur la piste ; `scripts/shop.gd` : prix et bonus ; `scripts/podium.gd` : fête d'arrivée ; `tools/podium.py` prépare `modeles/podium/`
 - `scripts/pads.gd` : commandes tactiles ; `scripts/sfx.gd` : sons ; `scripts/scenery.gd` : décor
 
