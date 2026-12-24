@@ -11,21 +11,40 @@ const MAPS := {
 	"cuisine": {
 		"name": "La cuisine", "grip": 1.0,
 		"corners": [
-			[52.0, 30.0, 11.0], [52.0, 8.0, 11.0], [8.0, 8.0, 10.0], [8.0, -12.0, 10.0],
-			[52.0, -12.0, 10.0], [52.0, -32.0, 10.0], [-12.0, -32.0, 14.0],
-			[-24.0, 8.0, 10.0], [-52.0, 8.0, 11.0], [-52.0, 30.0, 11.0]],
-		"patches": [[Vector2(30, 8), 4.5, "farine"], [Vector2(-18, -11), 5.0, "farine"]],
-		"ramps": [], "boxes": [70, 330, 480], "snail": -1},
+			[70.7, 40.8, 14.3], [70.7, 10.9, 14.3], [10.9, 10.9, 13.0], [10.9, -16.3, 13.0],
+			[70.7, -16.3, 13.0], [70.7, -43.5, 13.0], [-16.3, -43.5, 18.2],
+			[-32.6, 10.9, 13.0], [-70.7, 10.9, 14.3], [-70.7, 40.8, 14.3]],
+		"patches": [[Vector2(41, 10.9), 5.2, "farine"], [Vector2(-24.9, -14.9), 5.6, "farine"]],
+		"ramps": [], "boxes": [95, 440, 640, 890], "snail": -1},
 	"jardin": {
 		"name": "Le jardin", "grip": 0.8,
 		"corners": [
-			[54.0, 30.0, 13.0], [53.0, -33.0, 12.4], [27.0, -31.0, 13.0], [29.0, 8.0, 12.0], [1.0, 9.0, 12.0],
-			[3.0, -33.0, 13.0], [-54.0, -30.0, 13.0], [-53.0, -3.0, 12.0], [-24.0, -6.0, 12.0], [-24.0, 30.0, 13.0]],
-		"patches": [[Vector2(29.6, -9), 4.2, "boue"], [Vector2(-22.5, 11), 3.6, "boue"], [Vector2(-39, -4.5), 6.5, "sable"]],
-		"ramps": [[138, 0.0, 2.1, 8.0, 1.5]], "boxes": [690, 226, 392], "snail": 40},
+			[73.4, 40.8, 16.2], [72.1, -44.9, 15.5], [36.7, -42.2, 16.2], [39.4, 10.9, 15.0], [1.4, 12.2, 15.0],
+			[4.1, -44.9, 16.2], [-73.4, -40.8, 16.2], [-72.1, -4.1, 15.0], [-32.6, -8.2, 15.0], [-32.6, 40.8, 16.2]],
+		"patches": [[Vector2(39.6, -12.3), 5.0, "boue"], [Vector2(-31.2, 15), 4.4, "boue"], [Vector2(-53, -6), 8.0, "sable"]],
+		"ramps": [[208, 0.0, 2.3, 9.0, 1.7]], "boxes": [940, 310, 570, 790], "snail": 40},
+	"bain": {
+		"name": "La salle de bain", "grip": 0.95,
+		"corners": [
+			[84.0, 42.0, 18.0], [82.0, -50.0, 17.0], [48.0, -48.0, 16.5], [50.0, 12.0, 14.5], [20.0, 14.0, 14.0],
+			[18.0, -48.0, 16.0], [-28.0, -50.0, 17.0], [-24.0, -14.0, 13.0], [-56.0, -16.0, 14.0], [-58.0, -50.0, 13.0],
+			[-88.0, -48.0, 14.0], [-84.0, 12.0, 16.0], [-46.0, 8.0, 13.0], [-42.0, 42.0, 14.0]],
+		"patches": [[Vector2(82.4, 19), 4.6, "savon"], [Vector2(19.6, -20), 4.2, "savon"], [Vector2(-26.2, -31), 4.4, "savon"]],
+		"ramps": [[262, 0.0, 2.6, 9.0, 1.8], [985, 0.0, 2.6, 8.0, 1.5]], "boxes": [60, 320, 690, 900, 1085], "snail": -1},
+	"chambre": {
+		"name": "La chambre, la nuit", "grip": 0.95, "night": true,
+		"corners": [
+			[88.0, 40.0, 20.0], [86.0, -18.0, 16.0], [52.0, -14.0, 14.0], [54.0, -54.0, 17.0], [-2.0, -52.0, 18.0],
+			[4.0, -12.0, 14.0], [30.0, 15.0, 11.5], [-27.0, 11.0, 14.0], [-33.0, -52.0, 15.0], [-65.0, -52.0, 14.5],
+			[-62.0, -12.0, 13.0], [-92.0, -8.0, 14.0], [-88.0, 40.0, 18.0]],
+		"patches": [],
+		"ramps": [[393, 0.0, 2.6, 8.0, 1.5], [1075, 0.0, 2.6, 9.0, 1.8]], "boxes": [60, 340, 640, 860], "snail": -1,
+		"train": Vector2(-30.0, -21.0), "gaps": [Vector2(-28.8, -14.5), Vector2(-30.2, -27.5)]},
 }
+## Baignoire encastrée de la salle de bain : la piste y passe sur l'eau.
+const TUB := Rect2(-106, -68, 102, 95)
 ## matière -> adhérence, vitesse
-const SURFACES := {"farine": [0.55, 1.0], "boue": [0.5, 0.74], "sable": [0.88, 0.85]}
+const SURFACES := {"farine": [0.55, 1.0], "boue": [0.5, 0.74], "sable": [0.88, 0.85], "savon": [0.42, 1.0]}
 
 var map := "cuisine"
 var info: Dictionary
@@ -40,7 +59,7 @@ func _init(m := "cuisine") -> void:
 	_sample()
 
 func _sample() -> void:
-	var raw: PackedVector2Array = [Vector2(0, 30)]
+	var raw: PackedVector2Array = [Vector2(0, info.corners[0][1])]
 	var corners: Array = info.corners
 	var n := corners.size()
 	for i in n:
@@ -126,11 +145,38 @@ static func snail_wave(t: float) -> float:
 
 ## L'escargot traverse sans fin, à la même place sur tous les téléphones.
 func snail_at(t: float) -> Vector2:
-	if info.snail < 0:
-		return Vector2.INF
 	# au départ il attend dans l'herbe, le temps que tout le monde passe
 	var side := lerpf(8.0, 4.3 * snail_wave(t), smoothstep(5.0, 10.0, t))
 	return pts[info.snail] + normal(info.snail) * side
+
+const RAIL := 17.0           # demi-longueur des lignes droites du petit train
+const BEND := 6.5
+const TRAIN_SPEED := 6.0
+## Point de la voie ferrée, `s` mètres après le départ : [position, cap].
+func rail(s: float) -> Array:
+	var c: Vector2 = info.train
+	s = fposmod(s, 4.0 * RAIL + TAU * BEND)
+	if s < 2.0 * RAIL:
+		return [c + Vector2(-RAIL + s, BEND), PI / 2]
+	s -= 2.0 * RAIL
+	if s < PI * BEND:
+		var a := s / BEND
+		return [c + Vector2(RAIL + sin(a) * BEND, cos(a) * BEND), PI / 2 + a]
+	s -= PI * BEND
+	if s < 2.0 * RAIL:
+		return [c + Vector2(RAIL - s, -BEND), -PI / 2]
+	var a := (s - 2.0 * RAIL) / BEND
+	return [c + Vector2(-RAIL - sin(a) * BEND, -cos(a) * BEND), -PI / 2 + a]
+
+## Ce qui bouge sur la piste : l'escargot, ou la locomotive et ses deux wagons.
+func movers(t: float) -> Array[Vector2]:
+	var l: Array[Vector2] = []
+	if info.snail >= 0:
+		l.append(snail_at(t))
+	if info.has("train"):
+		for k in 3:
+			l.append(rail(t * TRAIN_SPEED - k * 3.7)[0])
+	return l
 
 # ---------------------------------------------------------------- dessin
 
@@ -180,7 +226,202 @@ void fragment(){
 """, {"tex": Scenery.tex("route"), "lift": 0.72 if RenderingServer.get_current_rendering_method() == "gl_compatibility" else 1.0})
 	mi.material_override = m
 	add_child(mi)
-	_barriers()
+	match map:
+		"bain":
+			_deck()
+			_noodles()
+		"chambre":
+			_toy_fence()
+		_:
+			_barriers()
+
+## Tronçons de barrière, une matière différente à chaque fois. Rien au passage du train.
+func _parts(length: int, cb: Callable) -> void:
+	for s: float in [-1.0, 1.0]:
+		var i := 0
+		var part := 0 if s < 0 else 1
+		while i < pts.size():
+			var stop := mini(i + length, pts.size())
+			if pts.size() - stop < length / 2:
+				stop = pts.size()
+			cb.call(s, i, stop, part)
+			i = stop
+			part += 1
+
+func _clear(i: int, s: float) -> bool:
+	for g: Vector2 in info.get("gaps", []):
+		var e := _edge(i, s, 0).origin
+		if Vector2(e.x, e.z).distance_to(g) < 9.0 and absf(e.z - g.y) < 2.6:
+			return false
+	return true
+
+## Le bord du plateau qui porte la piste au-dessus de l'eau du bain.
+func _deck() -> void:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for i in pts.size():
+		var j := (i + 1) % pts.size()
+		if not TUB.has_point(pts[i]):
+			continue
+		for s: float in [-1.0, 1.0]:
+			var p := pts[i] + normal(i) * s * (WALL + 0.9)
+			var q := pts[j] + normal(j) * s * (WALL + 0.9)
+			var n := Vector3(normal(i).x, 0, normal(i).y) * s
+			var v := [Vector3(p.x, 0.02, p.y), Vector3(q.x, 0.02, q.y), Vector3(q.x, -2.4, q.y), Vector3(p.x, -2.4, p.y)]
+			var u := [Vector2(i * 0.05, 0), Vector2((i + 1) * 0.05, 0), Vector2((i + 1) * 0.05, 0.3), Vector2(i * 0.05, 0.3)]
+			for k: int in ([0, 1, 2, 0, 2, 3] if s < 0 else [0, 2, 1, 0, 3, 2]):
+				st.set_normal(n)
+				st.set_color(Color.WHITE)
+				st.set_uv(u[k])
+				st.add_vertex(v[k])
+	_strip(st, -WALL - 0.9, WALL + 0.9, 0.012, func(_i): return Color.WHITE, func(i): return TUB.has_point(pts[i]))
+	var mi := MeshInstance3D.new()
+	mi.mesh = st.commit()
+	var m := Scenery.skin("eponge", 0.9, Vector3(1.6, 1.6, 1.6))
+	m.cull_mode = BaseMaterial3D.CULL_DISABLED
+	mi.material_override = m
+	add_child(mi)
+
+## Salle de bain : frites en mousse, brosses à dents et cotons-tiges.
+func _noodles() -> void:
+	var tube := SurfaceTool.new()
+	tube.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var foam := [Color("ffc928"), Color("2f86e0"), Color("ff7fb0"), Color("37c0a8")]
+	var ends: Array[Transform3D] = []
+	var ecol: Array[Color] = []
+	var brush: Array[Transform3D] = []
+	var bcol: Array[Color] = []
+	var swab: Array[Transform3D] = []
+	var scol: Array[Color] = []
+	_parts(27, func(s: float, i: int, stop: int, part: int):
+		if part % 4 == 3:
+			for k in range(i + 5, stop - 2, 9):
+				brush.append(_edge(k, s, 0.42).rotated_local(Vector3.UP, 0.05 if k % 2 else -0.05))
+				bcol.append(foam[(k / 9) % 4])
+		elif part % 8 == 5:
+			for k in range(i + 2, stop, 4):
+				swab.append(_edge(k, s, 0.9))
+				scol.append(foam[(k / 4) % 3])
+				if k + 4 < stop:
+					swab.append(_edge(k + 2, s, 1.25).rotated_local(Vector3.RIGHT, PI / 2))
+					scol.append(foam[(k / 4) % 3])
+		else:
+			var c: Color = foam[(part * 5 + (0 if s < 0 else 2)) % 4]
+			_tube(tube, s, i, stop, 0.55, 0.55, c)
+			for e: int in [i, stop]:
+				ends.append(_edge(e, s, 0.55).rotated_local(Vector3.RIGHT, PI / 2))
+				ecol.append(c))
+	var mi := MeshInstance3D.new()
+	mi.mesh = tube.commit()
+	var fm := Models.mat(Color.WHITE, 0.95)
+	fm.vertex_color_use_as_albedo = true
+	fm.vertex_color_is_srgb = true
+	mi.material_override = fm
+	add_child(mi)
+	_multi(Scenery.lathe([Vector2(0, -0.02), Vector2(0.54, -0.02), Vector2(0.54, 0.02), Vector2(0, 0.02)], 14), ends, ecol, null)
+	var hole: Array[Transform3D] = []
+	hole.assign(ends)
+	_multi(Scenery.lathe([Vector2(0, -0.03), Vector2(0.2, -0.03), Vector2(0.2, 0.03), Vector2(0, 0.03)], 10), hole, [], Models.mat(Color("4a4a55"), 1.0))
+	var parts := Track.toothbrush()
+	_multi(parts[0], brush, bcol, null)
+	_multi(parts[1], brush, [], Models.mat(Color("f7f9fb"), 0.8))
+	_multi(Scenery.lathe([Vector2(0.075, -0.8), Vector2(0.075, 0.8)], 7), swab, scol, null)
+	_multi(Scenery.lathe([Vector2(0, -1.12), Vector2(0.12, -1.06), Vector2(0.17, -0.9), Vector2(0.09, -0.68), Vector2(0.0, -0.66), Vector2(0.0, 0.66), Vector2(0.09, 0.68), Vector2(0.17, 0.9), Vector2(0.12, 1.06), Vector2(0, 1.12)], 9), swab, [], Models.mat(Color("fbfbf8"), 1.0))
+
+## Brosse à dents le long de Z, longueur 4,4 : [manche, poils].
+static var _brush: Array = []
+static func toothbrush() -> Array:
+	if _brush.is_empty():
+		var st := SurfaceTool.new()
+		st.begin(Mesh.PRIMITIVE_TRIANGLES)
+		var along := Basis(Vector3.RIGHT, PI / 2)
+		st.append_from(Scenery.lathe([Vector2(0, -2.2), Vector2(0.2, -2.12), Vector2(0.3, -1.7), Vector2(0.24, -0.4), Vector2(0.14, 0.6), Vector2(0.13, 1.1), Vector2(0, 1.15)], 10), 0, Transform3D(along.scaled(Vector3(1.0, 0.75, 1.0)), Vector3.ZERO))
+		st.append_from(_block(Vector3(0.5, 0.2, 1.3)), 0, Transform3D(Basis.IDENTITY, Vector3(0, 0, 1.62)))
+		var hair := SurfaceTool.new()
+		hair.begin(Mesh.PRIMITIVE_TRIANGLES)
+		for k in 5:
+			for x: float in [-0.13, 0.13]:
+				var b := BoxMesh.new()
+				b.size = Vector3(0.2, 0.42, 0.17)
+				hair.append_from(b, 0, Transform3D(Basis.IDENTITY, Vector3(x, 0.3, 1.16 + k * 0.23)))
+		_brush = [st.commit(), hair.commit()]
+	return _brush
+
+const TOYS := [Color("e5372f"), Color("ffc21f"), Color("2f7fe0"), Color("43a94a"), Color("f58220")]
+
+## Chambre : cubes de bois, crayons debout et dominos.
+func _toy_fence() -> void:
+	var cubes: Array[Transform3D] = []
+	var ccol: Array[Color] = []
+	var pens: Array[Transform3D] = []
+	var pcol: Array[Color] = []
+	var doms: Array[Transform3D] = []
+	_parts(30, func(s: float, i: int, stop: int, part: int):
+		if part % 4 == 1:
+			for k in range(i + 1, stop, 2):
+				if _clear(k, s):
+					pens.append(_edge(k, s, 0.0).rotated_local(Vector3.BACK, sin(k * 2.3) * 0.05).translated_local(Vector3(0, 0.12 * sin(k * 1.7), 0)))
+					pcol.append((TOYS + [Color("8a4fd0"), Color("ff7fb0")])[k / 2 % 7])
+		elif part % 4 == 3:
+			for k in range(i + 1, stop, 4):
+				if _clear(k, s):
+					doms.append(_edge(k, s, 0.95))
+		else:
+			for k in range(i + 2, stop, 5):
+				if _clear(k, s):
+					cubes.append(_edge(k, s, 0.5))
+					ccol.append(TOYS[(k / 5 + part) % 5]))
+	_multi(_block(Vector3(0.95, 1.0, 2.25)), cubes, ccol, wood_paint())
+	_multi(Scenery.lathe([Vector2(0.42, -0.1), Vector2(0.42, 1.75)], 6), pens, pcol, null)
+	_multi(Scenery.lathe([Vector2(0.42, 1.75), Vector2(0.14, 2.3)], 6), pens, [], Models.mat(Color("e9c79a"), 0.9))
+	_multi(Scenery.lathe([Vector2(0.15, 2.28), Vector2(0, 2.55)], 6), pens, pcol, null)
+	var dots := Scenery.shader("""
+render_mode diffuse_lambert;
+varying vec3 v;
+varying vec3 k;
+varying flat float id;
+void vertex(){ v = VERTEX; k = NORMAL; id = float(INSTANCE_ID); }
+float dot_at(vec2 p, vec2 c){ return 1.0 - smoothstep(0.085, 0.105, length(p - c)); }
+float face(vec2 p, float n){
+	float d = 0.0;
+	if (mod(n, 2.0) > 0.5) d = max(d, dot_at(p, vec2(0.0)));
+	if (n > 1.5) d = max(d, max(dot_at(p, vec2(0.24, 0.24)), dot_at(p, vec2(-0.24, -0.24))));
+	if (n > 3.5) d = max(d, max(dot_at(p, vec2(-0.24, 0.24)), dot_at(p, vec2(0.24, -0.24))));
+	return d;
+}
+void fragment(){
+	float d = 0.0;
+	if (abs(k.z) > 0.5){
+		d = max(face(v.xy - vec2(0.0, 0.47), 1.0 + mod(id * 3.0, 5.0)), face(v.xy + vec2(0.0, 0.47), 1.0 + mod(id * 7.0 + 2.0, 5.0)));
+		d = max(d, (1.0 - smoothstep(0.015, 0.03, abs(v.y))) * step(abs(v.x), 0.38));
+	}
+	ALBEDO = mix(vec3(0.90, 0.88, 0.80), vec3(0.03), d);
+	ROUGHNESS = 0.25;
+}
+""")
+	_multi(_block(Vector3(1.0, 1.9, 0.34)), doms, [], dots)
+
+static func _block(s: Vector3) -> BoxMesh:
+	var b := BoxMesh.new()
+	b.size = s
+	return b
+
+## Peinture sur bois : un peu de grain, bords adoucis par une teinte plus claire.
+static func wood_paint(c := Color.WHITE) -> ShaderMaterial:
+	return Scenery.shader("""
+render_mode diffuse_lambert;
+uniform sampler2D tex : source_color, filter_linear_mipmap, repeat_enable;
+uniform vec4 c : source_color;
+varying vec3 tint;
+void vertex(){ tint = pow(COLOR.rgb, vec3(2.2)); }
+void fragment(){
+	vec2 e = min(UV * vec2(3.0, 2.0) - floor(UV * vec2(3.0, 2.0)), 1.0 - fract(UV * vec2(3.0, 2.0)));
+	float rim = 1.0 - smoothstep(0.02, 0.07, min(e.x, e.y));
+	float g = dot(texture(tex, UV * 0.9).rgb, vec3(0.4));
+	ALBEDO = c.rgb * tint * (0.72 + 0.4 * g) + rim * 0.07;
+	ROUGHNESS = 0.45;
+}
+""", {"tex": Scenery.tex("hetre"), "c": c})
 
 ## Chemin de terre : ornières au milieu, bords mangés par l'herbe.
 func _dirt() -> void:
@@ -297,7 +538,7 @@ func _edge(i: int, s: float, h: float) -> Transform3D:
 	var p := pts[i] + normal(i) * s * (WALL + 0.35)
 	return Transform3D(Basis(Vector3.UP, atan2(tan[i].x, tan[i].y)), Vector3(p.x, h, p.y))
 
-func _tube(st: SurfaceTool, s: float, a: int, b: int, h: float, r: float) -> void:
+func _tube(st: SurfaceTool, s: float, a: int, b: int, h: float, r: float, c := Color.WHITE) -> void:
 	var prev := _edge(a, s, h)
 	var i := a
 	while i < b:
@@ -309,6 +550,7 @@ func _tube(st: SurfaceTool, s: float, a: int, b: int, h: float, r: float) -> voi
 					var ang: float = TAU * v[1] / 9.0
 					var d := Vector3(cos(ang), sin(ang), 0)
 					st.set_normal(v[0].basis * d)
+					st.set_color(c)
 					st.set_uv(Vector2(v[2] * STEP, v[1] / 9.0))
 					st.add_vertex(v[0] * (d * r))
 		prev = next
@@ -396,7 +638,7 @@ func _barriers() -> void:
 	_multi(band, bands, bcol, null)
 	_multi(pin, pegs, pcol, null)
 
-func _multi(mesh: Mesh, xf: Array[Transform3D], cols: Array, m: StandardMaterial3D) -> void:
+func _multi(mesh: Mesh, xf: Array[Transform3D], cols: Array, m: Material) -> void:
 	var mm := MultiMesh.new()
 	mm.transform_format = MultiMesh.TRANSFORM_3D
 	mm.use_colors = not cols.is_empty()
@@ -409,8 +651,9 @@ func _multi(mesh: Mesh, xf: Array[Transform3D], cols: Array, m: StandardMaterial
 	var n := MultiMeshInstance3D.new()
 	n.multimesh = mm
 	if m == null:
-		m = Models.mat(Color.WHITE, 0.45)
-		m.vertex_color_use_as_albedo = true
-		m.vertex_color_is_srgb = true
+		var plain := Models.mat(Color.WHITE, 0.45)
+		plain.vertex_color_use_as_albedo = true
+		plain.vertex_color_is_srgb = true
+		m = plain
 	n.material_override = m
 	add_child(n)

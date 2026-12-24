@@ -4,6 +4,8 @@ extends Control
 
 var track: Track
 var cars: Array[Car] = []
+var _k := 1.0
+var _o := Vector2.ZERO
 var _line: PackedVector2Array = []
 
 func _ready() -> void:
@@ -12,13 +14,18 @@ func _ready() -> void:
 
 func set_track(t: Track) -> void:
 	track = t
+	var box := Rect2(t.pts[0], Vector2.ZERO)
+	for p in t.pts:
+		box = box.expand(p)
+	_k = minf(196.0 / box.size.x, 122.0 / box.size.y)
+	_o = box.position
 	_line.clear()
 	for i in range(0, track.size(), 6):
 		_line.append(_at(track.pts[i]))
 	_line.append(_line[0])
 
 func _at(p: Vector2) -> Vector2:
-	return (p + Vector2(56, 36)) * 1.75
+	return (p - _o) * _k + Vector2(6, 5)
 
 func _process(_dt: float) -> void:
 	queue_redraw()

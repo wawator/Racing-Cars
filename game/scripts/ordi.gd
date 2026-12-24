@@ -73,8 +73,8 @@ func _apply() -> void:
 			q.size = Vector2(2.7, 3.9)
 			_blobs.append(Models.part(c, q, Scenery.shade_mat(), Vector3(0, 0.1, 0), Vector3.ONE, Vector3(-PI / 2, 0, 0)))
 	# ce moteur d'image additionne la lumière autrement quand il y a des ombres
-	main.sun.light_energy = 0.27 if shadow > 0 else 0.8
-	main.env.ambient_light_energy = 0.42 if shadow > 0 else 0.5
+	main.power = [0.27, 0.42] if shadow > 0 else [0.8, 0.5]
+	main.light()
 
 ## Trop saccadé pendant 3 secondes de course : on allège d'un cran, et on s'en souvient.
 func _process(dt: float) -> void:

@@ -20,8 +20,10 @@ func _ready() -> void:
 	v.add_theme_constant_override("separation", 12)
 	v.custom_minimum_size.x = 720
 	add_child(v)
-	var h := HBoxContainer.new()
-	h.add_theme_constant_override("separation", 10)
+	var h := GridContainer.new()
+	h.columns = 3
+	h.add_theme_constant_override("h_separation", 10)
+	h.add_theme_constant_override("v_separation", 8)
 	v.add_child(h)
 	for k: String in Models.KINDS:
 		var b: Button = main._button(Models.NAMES[k], Color(0.22, 0.21, 0.3), func(): _pick_car(k))
@@ -116,3 +118,5 @@ func refresh() -> void:
 			_paint(_rows[key][i], c, i == cur)
 	# le buggy et le kart sont toujours ouverts
 	_lines["open"].visible = l.kind in ["citadine", "muscle"]
+	# vitres fermées : pas de pilote à habiller
+	_lines["helmet"].visible = not l.kind in ["glaces", "police"]

@@ -1,16 +1,16 @@
 class_name Models
 extends RefCounted
-## Les 4 voitures, en formes simples (avant = +Z). Chaque fonction remplit
+## Les voitures (avant = +Z). Chaque fonction remplit
 ## `body` et renvoie les roues : [position, rayon, largeur].
 
-const NAMES := {"citadine": "Citadine", "buggy": "Buggy", "muscle": "Muscle car", "kart": "Kart"}
-const COLORS := {"citadine": Color("f57c1f"), "buggy": Color("7cc62f"), "muscle": Color("7b3fc4"), "kart": Color("e5322d")}
+const NAMES := {"citadine": "Citadine", "buggy": "Buggy", "muscle": "Muscle car", "kart": "Kart", "glaces": "Glacier", "police": "Police"}
+const COLORS := {"citadine": Color("f57c1f"), "buggy": Color("7cc62f"), "muscle": Color("7b3fc4"), "kart": Color("e5322d"), "glaces": Color("7fd1b9"), "police": Color("1f5fc4")}
 
 ## Garage. L'indice 0 est toujours « d'origine ».
-const KINDS := ["citadine", "buggy", "muscle", "kart"]
+const KINDS := ["citadine", "buggy", "muscle", "kart", "glaces", "police"]
 const PAINTS := [Color.WHITE, Color("e5322d"), Color("f57c1f"), Color("ffc21f"), Color("5fbf3a"), Color("22b8a6"),
 	Color("2f86e0"), Color("7b3fc4"), Color("f06fa8"), Color("f4f2ec"), Color("2b2d36")]
-const HELMETS := {"citadine": Color("f4f2ec"), "buggy": Color("55b82e"), "muscle": Color("f4f2ec"), "kart": Color("ffc21f")}
+const HELMETS := {"citadine": Color("f4f2ec"), "buggy": Color("55b82e"), "muscle": Color("f4f2ec"), "kart": Color("ffc21f"), "glaces": Color("f06fa8"), "police": Color("2f86e0")}
 const RIMS := ["Origine", "Étoile", "Pleine", "Or"]
 const WINGS := ["Origine", "Sport", "Géant"]
 const LOOK := {"kind": "citadine", "paint": 0, "rim": 0, "wing": 0, "helmet": 0, "open": false}
@@ -20,6 +20,8 @@ const STATS := {
 	"buggy": {"speed": 1.0, "turn": 1.03, "slide": 1.08, "gain": 1.15, "dirt": 0.85, "dots": [2, 2, 2], "txt": "Ralentit à peine quand il mord le bord de la piste"},
 	"muscle": {"speed": 1.05, "turn": 0.98, "slide": 1.18, "gain": 1.4, "dirt": 0.55, "dots": [3, 1, 3], "txt": "Grosse glisse, turbo très rapide à charger"},
 	"kart": {"speed": 1.035, "turn": 1.05, "slide": 1.04, "gain": 1.1, "dirt": 0.45, "dots": [3, 2, 2], "txt": "Vif et rapide, mais ne pardonne pas les écarts"},
+	"glaces": {"speed": 0.99, "turn": 0.99, "slide": 0.9, "gain": 1.3, "dirt": 0.75, "dots": [1, 3, 2], "txt": "Lourd et collé à la piste, attention à la glace !"},
+	"police": {"speed": 1.04, "turn": 1.02, "slide": 1.1, "gain": 1.2, "dirt": 0.55, "dots": [3, 2, 2], "txt": "Nerveuse et rapide, gyrophare allumé"},
 }
 
 ## Nettoie une apparence lue dans un fichier ou reçue d'un autre téléphone.
@@ -142,6 +144,20 @@ static func build(l: Dictionary, body: Node3D) -> Array:
 		"kart":
 			_wing(body, paint, l.wing, 0.85, -1.15, 1.3)
 			pilot(body, Vector3(0, 0.62, -0.12), helmet_of(l), 0.95)
+		"glaces":
+			_wing(body, paint, l.wing, 1.78, -1.0, 1.35)
+			var cone := part(body, load("res://assets/cars/glaces-cornet.obj"), m, Vector3.ZERO)
+			cone.name = "cornet"
+			# il penche depuis le toit
+			cone.position = Vector3(0, 1.7, -0.1)
+			(cone.get_parent() as Node3D).set_meta("cornet", cone)
+		"police":
+			_wing(body, paint, l.wing, 1.02, -1.12, 1.35)
+			part(body, load("res://assets/cars/police-gyrophare.obj"), skin("police"), Vector3.ZERO)
+			var lamps := []
+			for s: float in [-1.0, 1.0]:
+				lamps.append(part(body, rounded(), mat(Color("ff2a1c") if s > 0 else Color("2f8dff"), 0.2, 1.6), Vector3(s * 0.2, 1.47, -0.15), Vector3(0.27, 0.13, 0.2)))
+			body.set_meta("gyro", lamps)
 		_:
 			_wing(body, paint, l.wing, 0.95, -1.12, 1.45)
 			if l.open:
@@ -202,6 +218,7 @@ static func _sunroof(b: Node3D, l: Dictionary, p: Vector3) -> void:
 const SCULPTED := {
 	"citadine": Color(0.929, 0.478, 0.122), "buggy": Color(0.588, 0.788, 0.294),
 	"muscle": Color(0.314, 0.118, 0.451), "kart": Color(0.878, 0.035, 0.035),
+	"glaces": Color(0.498, 0.765, 0.678), "police": Color(0.039, 0.239, 0.502),
 }
 ## Roues : position avant et arrière (côté droit), puis rayon et largeur de chacune.
 const WHEELS := {
@@ -209,6 +226,8 @@ const WHEELS := {
 	"buggy": [Vector3(0.721, 0.402, 0.78), Vector3(0.777, 0.403, -0.779), 0.39, 0.43, 0.4, 0.4],
 	"muscle": [Vector3(0.592, 0.297, 0.596), Vector3(0.624, 0.413, -0.784), 0.295, 0.35, 0.413, 0.44],
 	"kart": [Vector3(0.636, 0.258, 0.58), Vector3(0.626, 0.297, -0.7), 0.256, 0.32, 0.3, 0.39],
+	"glaces": [Vector3(0.604, 0.312, 0.556), Vector3(0.604, 0.312, -0.599), 0.312, 0.32, 0.312, 0.32],
+	"police": [Vector3(0.522, 0.304, 0.597), Vector3(0.517, 0.302, -0.627), 0.3, 0.33, 0.3, 0.34],
 }
 
 static func skin(id: String, l := {}) -> ShaderMaterial:

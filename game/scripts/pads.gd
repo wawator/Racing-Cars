@@ -132,15 +132,8 @@ func _draw() -> void:
 			var v := Vector2.from_angle(-PI / 2 + TAU * t / full)
 			draw_line(d + v * 91, d + v * 109, Color(1, 1, 1, 0.9), 3, true)
 
-## Volant blanc translucide : fin, pour laisser voir la piste derrière.
+## Volant (image Higgsfield), un peu transparent pour laisser voir la piste derrière.
 func _draw_wheel() -> void:
-	var al := 0.5 if _left != -1 else 0.3
-	var c := Color(1, 1, 1, al)
 	draw_set_transform(wheel_center(), steer() * TURN)
-	draw_arc(Vector2.ZERO, RADIUS, 0, TAU, 72, c, 14, true)
-	for v: Vector2 in [Vector2(-1, 0), Vector2(1, 0), Vector2(0, 1)]:
-		draw_line(v * 26, v * (RADIUS - 7), c, 9, true)
-	draw_arc(Vector2.ZERO, 22, 0, TAU, 32, c, 9, true)
-	# repère du haut, un peu plus visible
-	draw_arc(Vector2.ZERO, RADIUS, -PI / 2 - 0.12, -PI / 2 + 0.12, 8, Color(1, 1, 1, minf(al + 0.35, 1.0)), 14, true)
+	draw_texture_rect(Deco.icon("volant"), Rect2(-Vector2.ONE * RADIUS, Vector2.ONE * RADIUS * 2.0), false, Color(1, 1, 1, 0.92 if _left != -1 else 0.72))
 	draw_set_transform(Vector2.ZERO)

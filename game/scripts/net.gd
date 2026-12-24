@@ -16,7 +16,7 @@ signal taken_over(slot: int)
 
 const PORT := 24555
 const ASK_PORT := 24556
-const VERSION := 7
+const VERSION := 8
 const ASK := "MINIDRIFT?"
 
 var active := false
@@ -176,6 +176,7 @@ func start(speed: float, map := "cuisine", fun := true) -> void:
 		free.erase(looks[id].kind)
 	humans.shuffle()
 	# les robots prennent les voitures que personne n'a choisies
+	free.shuffle()
 	var r := []
 	while robots and r.size() + humans.size() < 4:
 		var k: String = free.pop_front()

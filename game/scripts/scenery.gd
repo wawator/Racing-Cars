@@ -40,6 +40,59 @@ func _group(p: Vector3, yaw := 0.0) -> Node3D:
 	add_child(n)
 	return n
 
+## Objet placé aux coordonnées de la piste, sans l'agrandissement du décor.
+func _placed(p: Vector3, yaw := 0.0) -> Node3D:
+	var n := Node3D.new()
+	n.top_level = true
+	add_child(n)
+	n.position = p
+	n.rotation.y = yaw
+	return n
+
+## Nappe posée à plat sur la piste.
+func _flat(m: Material, c: Vector2, s: float, y: float) -> void:
+	var q := PlaneMesh.new()
+	q.size = Vector2.ONE * s
+	_add(q, m, Vector3.ZERO, Vector3.ZERO, Vector3.ONE, _placed(Vector3(c.x, y, c.y))).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+
+## Horizon : une grande image autour de la carte, répétée en miroir.
+func _horizon(n: String, top: Color, r := 265.0, h := 178.0, y := -6.0) -> void:
+	_add(lathe([Vector2(r, 0), Vector2(r, h)], 48), shader("""
+render_mode unshaded, cull_disabled;
+uniform sampler2D tex : source_color, filter_linear_mipmap;
+uniform vec4 top : source_color;
+void fragment(){
+	float u = abs(mod(UV.x * 4.0 + 1.0, 2.0) - 1.0);
+	ALBEDO = mix(top.rgb, texture(tex, vec2(mix(0.004, 0.996, u), UV.y)).rgb, smoothstep(0.0, 0.1, UV.y));
+}
+""", {"tex": tex(n), "top": top}), Vector3(0, y, 0)).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+
+## Tremplin plein : un coin, avec une image posée sur la pente.
+func _wedge(r: Array, side: Material, picture: String, rep := Vector2.ONE) -> void:
+	var t: Track = main.track if main.track and main.track.info.ramps.has(r) else Track.new(_map_name())
+	var p: Vector2 = t.pts[r[0]] + t.normal(r[0]) * r[1]
+	var n := _placed(Vector3(p.x, 0.0, p.y), atan2(t.tan[r[0]].x, t.tan[r[0]].y))
+	if t != main.track:
+		t.free()
+	var w: float = r[2]
+	var a := [Vector3(-w, 0.02, 0), Vector3(-w, 0.02, r[3]), Vector3(-w, r[4], r[3])]
+	var b := [Vector3(w, 0.02, 0), Vector3(w, 0.02, r[3]), Vector3(w, r[4], r[3])]
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for f: Array in [[a[0], a[2], a[1]], [b[0], b[1], b[2]], [a[1], a[2], b[2]], [a[1], b[2], b[1]]]:
+		for v: Vector3 in f:
+			st.set_normal((f[2] - f[0]).cross(f[1] - f[0]).normalized())
+			st.set_uv(Vector2(v.x + v.z, v.y) * 0.2)
+			st.add_vertex(v)
+	_add(st.commit(), side, Vector3.ZERO, Vector3.ZERO, Vector3.ONE, n)
+	var q := _add(_quad(Vector2(w * 2.0, Vector2(r[3], r[4]).length())), skin(picture, 0.7, Vector3(rep.x, rep.y, 1)), Vector3.ZERO, Vector3.ZERO, Vector3.ONE, n)
+	# l'image monte avec la pente
+	var up := Vector3(0, r[4], r[3]).normalized()
+	q.transform = Transform3D(Basis(Vector3.LEFT, up, Vector3.LEFT.cross(up)), Vector3(0, r[4] / 2 + 0.03, r[3] / 2))
+
+func _map_name() -> String:
+	return "cuisine"
+
 func _box(s: Vector3) -> BoxMesh:
 	var b := BoxMesh.new()
 	b.size = s
@@ -100,8 +153,52 @@ var main
 func sky() -> Color:
 	return Color("9cc4bd")
 
+## Le décor grandit avec son circuit.
+func zoom() -> float:
+	return 1.36
+
+## Lumière de la carte : couleur et force du soleil, puis de l'ambiance.
+func mood() -> Array:
+	return [Color("ffe7c2"), 1.0, Color("cfdcf5"), 1.0]
+
 func _ready() -> void:
+	scale = Vector3.ONE * zoom()
 	build()
+
+# ---------------------------------------------------------------- tunnels qui s'effacent
+
+var _ghosts: Array = []      # [matière, position] : transparents quand le joueur passe dessous
+
+func ghost(at: Vector2, color: Color, picture := "", rep := Vector2.ONE, inside := Color(0, 0, 0, 0)) -> ShaderMaterial:
+	var m := shader("""
+render_mode diffuse_lambert, cull_disabled;
+uniform sampler2D tex : source_color, filter_linear_mipmap, repeat_enable, hint_default_white;
+uniform vec4 c : source_color;
+uniform vec4 inner : source_color;
+uniform vec2 rep = vec2(1.0);
+uniform float fade = 0.0;
+void fragment(){
+	ivec2 q = ivec2(FRAGCOORD.xy) % 4;
+	int b = (q.x ^ q.y) & 1;
+	int a = (q.y & 1) + 2 * b + 4 * ((q.y >> 1) & 1) + 8 * (((q.x ^ q.y) >> 1) & 1);
+	int k = ((a & 1) << 3) | ((a & 2) << 1) | ((a & 4) >> 1) | ((a & 8) >> 3);
+	if (float(k) / 16.0 < fade) discard;
+	vec3 t = texture(tex, UV * rep).rgb;
+	ALBEDO = FRONT_FACING ? t * c.rgb : mix(t * c.rgb * 0.55, inner.rgb, inner.a);
+	if (!FRONT_FACING) NORMAL = -NORMAL;
+	ROUGHNESS = 0.8;
+	SPECULAR = 0.2;
+}
+""", {"c": color, "inner": inside, "rep": rep, "fade": 0.0})
+	if picture != "":
+		m.set_shader_parameter("tex", tex(picture))
+	_ghosts.append([m, at])
+	return m
+
+func _process(dt: float) -> void:
+	for g in _ghosts:
+		var d: float = main.car.pos.distance_to(g[1])
+		g[0].set_shader_parameter("fade", move_toward(g[0].get_shader_parameter("fade"), 0.8 if d < 13.0 else 0.0, dt * 3.0))
 
 func build() -> void:
 	_counter()
@@ -452,6 +549,4 @@ void fragment(){
 	var m := ShaderMaterial.new()
 	m.shader = sh
 	m.set_shader_parameter("seed", c.x)
-	var q := PlaneMesh.new()
-	q.size = Vector2.ONE * r * 2.6
-	_add(q, m, Vector3(c.x, 0.085, c.y)).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_flat(m, c, r * 2.6, 0.085)

@@ -32,8 +32,8 @@ func _initialize() -> void:
 
 func _go() -> void:
 	main.cfg = main.DEFAULTS.duplicate()
-	# l'hôte choisit le jardin ; les autres sont restés sur la cuisine
-	if host: main.cfg.carte = "jardin"
+	# l'hôte choisit la chambre ; les autres sont restés sur la cuisine
+	if host: main.cfg.carte = "chambre"
 	main.net.event.connect(func(_s, w, _d): heard[w] = heard.get(w, 0) + 1)
 	main._apply_cfg()
 	main.garage.kart.paint = 3 if host else 6
@@ -43,7 +43,7 @@ func _go() -> void:
 	main.pads.get_parent().add_child(bot)
 	main.pads.queue_free()
 	main.pads = bot
-	main.chosen = {"hote": "kart", "ami1": "kart"}.get(id, "muscle")
+	main.chosen = {"hote": "kart", "ami1": "kart"}.get(id, "police")
 	main._open_lobby()
 	main.net.closed.connect(func(w): print(id, " fermé : ", w))
 	if host:
@@ -85,9 +85,9 @@ func _tick() -> void:
 		print(id, " CLASSEMENT", s)
 		print(id, " écart visuel max %.2f, robots %d" % [maxerr, main.net.roster.filter(func(e): return e.robot).size()])
 		print(id, " carte %s, messages de surprises reçus : %s" % [main.track.map, heard])
-		if main.track.map != "jardin" or not heard.has("boite"): print(id, " ECHEC : carte ou surprises")
+		if main.track.map != "chambre" or not heard.has("boite"): print(id, " ECHEC : carte ou surprises")
 		await create_timer(1.0).timeout
 		quit(0)
-	if t > 95.0:
+	if t > 165.0:
 		print(id, " ECHEC : délai dépassé, état ", main.state)
 		quit(1)

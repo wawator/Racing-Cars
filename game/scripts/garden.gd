@@ -19,7 +19,7 @@ func build() -> void:
 			_mud(p[0], p[1])
 		else:
 			_sand(p[0], p[1])
-	_tunnel(496)
+	_tunnel(676)
 	_ramp(Track.MAPS.jardin.ramps[0])
 	_sandbox(Vector3(-39, 0, -6))
 	_watering_can(Vector3(43, 0, -7))
@@ -42,7 +42,7 @@ func build() -> void:
 func _process(dt: float) -> void:
 	_t += dt
 	var p: Vector2 = main.track.snail_at(main.race_time)
-	if p != Vector2.INF:
+	if true:
 		var i: int = main.track.info.snail
 		var way: Vector2 = main.track.normal(i) * signf(cos(main.race_time * 0.45 + 1.4))
 		_snail.position = Vector3(p.x, 0.05, p.y)
@@ -136,11 +136,6 @@ void fragment(){
 }
 """, {"tex": tex("sable")}), c, r * 2.4, 0.075)
 
-func _flat(m: Material, c: Vector2, s: float, y: float) -> void:
-	var q := PlaneMesh.new()
-	q.size = Vector2.ONE * s
-	_add(q, m, Vector3(c.x, y, c.y)).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-
 # ---------------------------------------------------------------- obstacles
 
 ## Pot de fleurs couché sur la piste, le fond cassé : on roule dedans.
@@ -166,7 +161,7 @@ void fragment(){
 	SPECULAR = 0.2;
 }
 """, {"tex": tex("pot"), "fade": 0.0})
-	var n := _group(Vector3(_pot_at.x, 1.1, _pot_at.y), yaw)
+	var n := _placed(Vector3(_pot_at.x, 1.1, _pot_at.y), yaw)
 	var out := _add(lathe([Vector2(7.5, 7), Vector2(7.2, 6.9), Vector2(7.8, -3.4), Vector2(8.05, -6.6), Vector2(8.2, -6.9), Vector2(8.6, -6.9), Vector2(8.85, -6.6), Vector2(8.7, -3.6), Vector2(8.15, -3.6), Vector2(7.9, 0.5), Vector2(7.5, 7)], 48), _pot, Vector3.ZERO, Vector3(PI / 2, 0, 0), Vector3.ONE, n)
 	out.name = "pot"
 
@@ -176,7 +171,7 @@ func _ramp(r: Array) -> void:
 	var p: Vector2 = t.pts[r[0]] + t.normal(r[0]) * r[1]
 	var yaw := atan2(t.tan[r[0]].x, t.tan[r[0]].y)
 	t.free()
-	var n := _group(Vector3(p.x, 0.0, p.y), yaw)
+	var n := _placed(Vector3(p.x, 0.0, p.y), yaw)
 	var tilt := atan2(r[4], r[3])
 	var l := Vector2(r[3], r[4]).length()
 	var mid := Vector3(0, r[4] / 2 - 0.02, r[3] / 2)
@@ -295,8 +290,7 @@ func _gnome(p: Vector3) -> void:
 	_add(Models.ball(), skin_c, Vector3(-2.4, 1.6, 0.8), Vector3.ZERO, Vector3(0.9, 0.9, 0.8), n)
 
 func _make_snail() -> Node3D:
-	var n := _group(Vector3(0, -50, 0))
-	n.scale = Vector3.ONE
+	var n := _placed(Vector3(0, -50, 0))
 	var skin_c := _mat(Color("cfa574"), 0.4)
 	_add(Models.ball(), skin_c, Vector3(0, 0.35, 0.1), Vector3.ZERO, Vector3(1.7, 0.95, 5.0), n)
 	_add(Models.ball(), skin_c, Vector3(0, 1.0, 1.9), Vector3(0.35, 0, 0), Vector3(1.15, 2.1, 1.2), n)
@@ -391,7 +385,7 @@ var _potted: Array = []
 ## Distance d'un point au bord de la piste.
 func _room(t: Track, p: Vector2) -> float:
 	var d := INF
-	for i in range(0, t.size(), 3):
+	for i in range(0, t.size(), 5):
 		d = minf(d, p.distance_to(t.pts[i]))
 	return d
 
@@ -400,7 +394,7 @@ const TAKEN := [[-39.0, -6.0, 13.5], [43.0, -7.0, 6.0], [15.0, -9.0, 3.4], [-9.5
 
 func _free(p: Vector2, r: float) -> bool:
 	for q in TAKEN:
-		if p.distance_to(Vector2(q[0], q[1])) < q[2] + r:
+		if p.distance_to(Vector2(q[0], q[1]) * zoom()) < q[2] * zoom() + r:
 			return false
 	return true
 
@@ -410,8 +404,8 @@ func _stones() -> void:
 	r.seed = 11
 	var xf: Array[Transform3D] = []
 	var col: Array[Color] = []
-	while xf.size() < 90:
-		var p := Vector2(r.randf_range(-68, 68), r.randf_range(-46, 46))
+	while xf.size() < 130:
+		var p := Vector2(r.randf_range(-92, 92), r.randf_range(-62, 62))
 		if _room(t, p) > 7.0 and _free(p, 0.0):
 			var s := r.randf_range(0.35, 1.1)
 			xf.append(Transform3D(Basis(Vector3.UP, r.randf() * TAU).scaled_local(Vector3(1.3, 0.7, 1.0) * s), Vector3(p.x, s * 0.15, p.y)))
@@ -420,8 +414,9 @@ func _stones() -> void:
 	pebble.radial_segments = 10
 	pebble.rings = 5
 	t._multi(pebble, xf, col, null)
-	var n: Node = t.get_child(0)
+	var n: Node3D = t.get_child(0)
 	t.remove_child(n)
+	n.top_level = true
 	add_child(n)
 	t.free()
 
@@ -431,9 +426,9 @@ func _plants() -> void:
 	var r := RandomNumberGenerator.new()
 	r.seed = 3
 	var l := []
-	for i in 2600:
+	for i in 4200:
 		var out := i % 5 < 3
-		var p := Vector2(r.randf_range(-78, 78), r.randf_range(-58, 54)) if out else Vector2(r.randf_range(-50, 50), r.randf_range(-28, 28))
+		var p := Vector2(r.randf_range(-104, 104), r.randf_range(-76, 72)) if out else Vector2(r.randf_range(-68, 68), r.randf_range(-38, 38))
 		var room := _room(t, p) - Track.WALL - 0.8
 		if room < 0.7:
 			continue
@@ -452,7 +447,8 @@ func _plants() -> void:
 	t.free()
 	for q in l:
 		q.append(true)
-	l.append_array(_potted)
+	for q in _potted:
+		l.append([q[0] * zoom(), q[1] * zoom(), q[2]])
 	var mesh := QuadMesh.new()
 	mesh.size = Vector2(1, 1)
 	mesh.center_offset = Vector3(0, 0.5, 0)
@@ -475,9 +471,11 @@ func _plants() -> void:
 	g.multimesh = sh
 	g.material_override = shade_mat()
 	g.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	g.top_level = true
 	add_child(g)
 	var n := MultiMeshInstance3D.new()
 	n.multimesh = mm
+	n.top_level = true
 	n.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	n.material_override = shader("""
 render_mode unshaded, cull_disabled;

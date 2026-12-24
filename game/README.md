@@ -1,16 +1,17 @@
-# Mini Drift, prototype 0.12
+# Mini Drift, prototype 0.13
 
-Course en 3 tours contre 3 adversaires ou contre-la-montre, sur deux cartes (la cuisine, le jardin), avec des boîtes surprises. Godot 4.7.2, tout est dessiné et sonorisé par le code.
+Course en 3 tours contre 3 adversaires ou contre-la-montre, sur quatre cartes (la cuisine, le jardin, la salle de bain, la chambre la nuit), avec des boîtes surprises. Godot 4.7.2, tout est dessiné et sonorisé par le code.
 
 - `scripts/car.gd` : la conduite (constantes de drift et de turbo en haut du fichier)
-- `scripts/track.gd` : les cartes (`MAPS` : tracé, matières, tremplins, boîtes, escargot)
+- `scripts/track.gd` : les cartes (`MAPS` : tracé, matières, tremplins, boîtes, escargot, petit train)
 - `scripts/main.gd` : course, caméra, menu de réglages
-- `scripts/models.gd` : les 4 voitures et le pilote ; `scripts/ai.gd` : les adversaires
+- `scripts/models.gd` : les 6 voitures et le pilote ; `scripts/ai.gd` : les adversaires
 - `modeles/` : voitures 3D reçues de Higgsfield (Meshy 7)
 - `modeles/accueil/` : affiche, logo, boutons, icônes et idées de cartes Higgsfield ; `tools/accueil.py` les prépare pour `assets/accueil/` (police Lilita One, licence OFL)
 - `scripts/home.gd` (démarrage et accueil), `scripts/deco.gd` (habillage des boutons)
-- `scripts/surprises.gd` : boîtes et objets (banane, ketchup, mousse, popcorn) ; `scripts/garden.gd` : décor du jardin
+- `scripts/surprises.gd` : boîtes et objets (banane, ketchup, mousse, popcorn) ; `scripts/garden.gd`, `scripts/bathroom.gd`, `scripts/bedroom.gd` : décors du jardin, de la salle de bain et de la chambre
 - `modeles/jardin/` : images Higgsfield du jardin et des surprises ; `tools/jardin.py` les prépare
+- `modeles/cartes/`, `modeles/accueil/volant.jpg` : images Higgsfield des deux dernières cartes et du volant ; `tools/cartes.py` les prépare
 - `modeles/decor/` : images Higgsfield du décor ; `tools/textures.py` les prépare pour `assets/decor/`
 - `build-pc.sh`, `pc/` : version Linux 64 bits (`build/mini-drift-pc.zip`), image allégée automatiquement (`scripts/ordi.gd`)
 - `tools/decouper.py` : prépare une voiture de `modeles/` pour le jeu (roues, galerie, zones à repeindre)

@@ -19,7 +19,7 @@ func _initialize() -> void:
 				b.pressed.emit()
 				n += 1
 				if m.car.look != m.garage[k] or m.car._wheels.size() != 4: ok = false
-	var want := {"citadine": [6, 1, 1, 8], "buggy": [2, 3, 2, 1], "muscle": [1, 2, 0, 3], "kart": [5, 1, 1, 9]}
+	var want := {"citadine": [6, 1, 1, 8], "buggy": [2, 3, 2, 1], "muscle": [1, 2, 0, 3], "glaces": [8, 1, 2, 0], "police": [0, 2, 1, 0], "kart": [5, 1, 1, 9]}
 	for k in want:
 		m._garage._cars[k].pressed.emit()
 		for i in 4: m._garage._rows[["paint", "rim", "wing", "helmet"][i]][want[k][i]].pressed.emit()

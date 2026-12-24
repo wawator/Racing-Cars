@@ -13,6 +13,9 @@ CARS = {
     'buggy': dict(length=2.6, wheels=[(-0.573, -0.310, 0.314, 0.415), (0.5685, -0.310, 0.319, 0.43)]),
     'muscle': dict(length=2.8, wheels=[(-0.41, -0.249, 0.2055, 0.30), (0.5345, -0.171, 0.287, 0.295)], rear=True),
     'kart': dict(length=2.6, wheels=[(-0.4255, -0.203, 0.222, 0.36), (0.518, -0.189, 0.235, 0.33)]),
+    # modèles déjà en pièces détachées : roues (x, y du centre, rayon), et une pièce à part (boîte min, max)
+    'glaces': dict(length=2.5, split=True, sat=0.25, wheels=[(-0.2015, -0.361, 0.125, 0.16), (0.2175, -0.361, 0.125, 0.16)], pivot=(0, 1.7, -0.1), piece=('cornet', (-0.3, 0.1, -0.2), (0.35, 0.5, 0.2))),
+    'police': dict(length=2.6, split=True, wheels=[(-0.216, -0.165, 0.12, 0.125), (0.2325, -0.165, 0.12, 0.125)], piece=('gyrophare', (0.0, 0.231, -0.13), (0.11, 0.28, 0.13))),
 }
 name = sys.argv[1]; C = CARS[name]
 here = os.path.dirname(os.path.abspath(__file__)); out = f'{here}/../assets/cars/{name}'
@@ -58,6 +61,14 @@ for i, (x, y, cut, inner) in enumerate(C['wheels']):
 _, pid = np.unique(V.round(5), axis=0, return_inverse=True); pid = pid.ravel(); PF = pid[F]
 def comps(sel):
     idx = np.nonzero(sel)[0]; return [idx[c] for c in trimesh.graph.connected_components(trimesh.Trimesh(np.zeros((pid.max() + 1, 3)), PF[idx], process=False).face_adjacency, nodes=np.arange(len(idx)))]
+if C.get('split'):
+    part[:] = 0
+    for c in comps(np.ones(len(F), bool)):
+        P = V[F[c]].reshape(-1, 3); lo, hi = P.min(0), P.max(0)
+        for i, (x, y, r, inner) in enumerate(C['wheels']):
+            if np.hypot(*(np.abs((lo + hi)[:2] / 2 - (x, y)))) < r and (hi - lo)[:2].max() < 2 * r and lo[2] * hi[2] > 0 and min(abs(lo[2]), abs(hi[2])) > inner: part[c] = 1 + i * 2 + int(lo[2] > 0)
+        if (lo > C['piece'][1]).all() and (hi < C['piece'][2]).all(): part[c] = 5
+    print('pièces', np.bincount(part))
 if C.get('rack'):
     wood = (cen[:, 1] > 0.42) & (np.abs(cen[:, 2]) < 0.36) & (np.abs(cen[:, 0]) < 0.42) & (sat < 0.62) & (col.max(1) > 75) & (col[:, 0] > col[:, 2] + 18)
     for c in comps(wood):
@@ -90,7 +101,7 @@ turn = lambda n: np.stack([n[..., 2], n[..., 1], -n[..., 0]], -1)
 # couleur unie pour les bouchons : un point sombre et un point de peinture de la texture
 def spot(target):
     uv = UV[F].mean(1); return uv[np.argmin(np.abs(px(uv) - target).sum(1))]
-body = col[(sat > 0.5) & (col.max(1) > 70) & (part == 0)]; key = (body // 12).astype(int) @ [1, 100, 10000]
+body = col[(sat > C.get('sat', 0.5)) & (col.max(1) > 70) & (part == 0)]; key = (body // 12).astype(int) @ [1, 100, 10000]
 paint = np.median(body[key == np.bincount(key).argmax()], 0)      # la couleur la plus répandue
 def save(path, sel, cap, centre=None):
     f = F[sel]; P = place(V[f]); n = turn(N[f]); uv = UV[f]
@@ -111,7 +122,9 @@ def save(path, sel, cap, centre=None):
     print(os.path.basename(path), len(inv), 'triangles', P.reshape(-1, 3).min(0).round(3), P.reshape(-1, 3).max(0).round(3))
 dark = spot(np.array([18, 18, 20])); orange = spot(paint)
 # deux passes : trous de roues sombres, trous du toit couleur peinture
-save(out + '.obj', part == 0, orange if not C['wheels'] else dark)
+if C.get('split'): dark = None
+save(out + '.obj', part == 0, dark)
+if C.get('piece'): save(f"{out}-{C['piece'][0]}.obj", part == 5, None, np.array(C.get('pivot', (0, 0, 0)), float))
 if C.get('rack'): save(out + '-galerie.obj', part == 5, None)
 for i, suffix in ((2, ''), (4, '-ar')):                          # une roue avant et une roue arrière, côté +X
     a = place(V[F[part == i]].reshape(-1, 3)); save(f'{out}-roue{suffix}.obj', part == i, dark, (a.min(0) + a.max(0)) / 2)

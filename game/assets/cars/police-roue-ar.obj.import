@@ -1,0 +1,25 @@
+[remap]
+
+importer="wavefront_obj"
+importer_version=1
+type="Mesh"
+uid="uid://ja1itgulyhf1"
+path="res://.godot/imported/police-roue-ar.obj-eb48280dbf14f52c0aa01621f5cbd291.mesh"
+
+[deps]
+
+files=["res://.godot/imported/police-roue-ar.obj-eb48280dbf14f52c0aa01621f5cbd291.mesh"]
+
+source_file="res://assets/cars/police-roue-ar.obj"
+dest_files=["res://.godot/imported/police-roue-ar.obj-eb48280dbf14f52c0aa01621f5cbd291.mesh", "res://.godot/imported/police-roue-ar.obj-eb48280dbf14f52c0aa01621f5cbd291.mesh"]
+
+[params]
+
+generate_tangents=true
+generate_lods=true
+generate_shadow_mesh=true
+generate_lightmap_uv2=false
+generate_lightmap_uv2_texel_size=0.2
+scale_mesh=Vector3(1, 1, 1)
+offset_mesh=Vector3(0, 0, 0)
+force_disable_mesh_compression=false

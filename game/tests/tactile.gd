@@ -70,9 +70,10 @@ func _go() -> void:
 	finger(0, center(pick), false); await ticks(3)
 	check("bouton Carte : on passe au jardin", main.track.map == "jardin" and pick.text.contains("jardin"))
 	await shot("accueil-jardin")
-	finger(0, center(pick), true); await ticks(3)
-	finger(0, center(pick), false); await ticks(3)
-	check("et on revient à la cuisine", main.track.map == "cuisine")
+	for m in ["bain", "chambre", "cuisine"]:
+		finger(0, center(pick), true); await ticks(3)
+		finger(0, center(pick), false); await ticks(3)
+		check("carte suivante : " + m, main.track.map == m)
 	finger(0, center(start), true); await ticks(3)
 	finger(0, center(start), false); await ticks(3)
 	check("« Chrono » lance le décompte", main.state == 1)
@@ -123,7 +124,7 @@ func _go() -> void:
 	main._sliders.son.button_pressed = true
 	main.start_race(false); main.count = 0.01
 	await ticks(40)
-	check("rond des surprises présent en course", main.pads.has_items and main.surprises.boxes.size() == 9)
+	check("rond des surprises présent en course", main.pads.has_items and main.surprises.boxes.size() == main.track.info.boxes.size() * 3)
 	main.car.item = "popcorn"; main.pads.item = "popcorn"
 	var where: Vector2 = root.get_final_transform() * main.pads.item_center()
 	finger(1, at(.9, .7), true); await ticks(3)

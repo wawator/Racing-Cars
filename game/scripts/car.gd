@@ -249,7 +249,7 @@ func receive(s: PackedFloat32Array) -> void:
 	if not remote:
 		return
 	var first := _net_pos == Vector2.INF
-	_net_pos = Vector2(clampf(s[0], -80, 80), clampf(s[1], -60, 60))
+	_net_pos = Vector2(clampf(s[0], -120, 120), clampf(s[1], -90, 90))
 	if first or pos.distance_to(_net_pos) > 7.0:
 		pos = _net_pos
 	heading = lerp_angle(heading, s[2], 0.6)
@@ -358,6 +358,7 @@ func _apply(dt: float) -> void:
 	var lean := clampf(slip() * 0.22, -0.16, 0.16)
 	_body.rotation.z = lerpf(_body.rotation.z, lean, 1.0 - exp(-10.0 * dt))
 	_body.rotation.x = lerpf(_body.rotation.x, -0.07 if boost > 0.0 else 0.0, 1.0 - exp(-8.0 * dt))
+	_trinkets(dt)
 	_spin = _spin + speed * dt / SIZE
 	for i in 4:
 		# en drift, les roues avant contre-braquent
@@ -382,6 +383,44 @@ func _apply(dt: float) -> void:
 			var t := Transform3D(Basis(Vector3.UP, vel_angle), Vector3(q.x, 0.095, q.y))
 			_skid.set_instance_transform(_skid_i, t)
 			_skid_i = (_skid_i + 1) % _skid.instance_count
+
+var _wob := Vector2.ZERO      # balancement du cornet de glace, et sa vitesse
+var _wobv := Vector2.ZERO
+var _last_speed := 0.0
+var _beam: MeshInstance3D
+## Cornet qui se balance, gyrophare qui clignote, phares la nuit.
+func _trinkets(dt: float) -> void:
+	if _body.has_meta("cornet") and dt > 0.0:
+		var push := Vector2(clampf((speed - _last_speed) / dt, -30, 30) * -0.05, slip() * speed * 0.16 + vz * 0.1)
+		_wobv += (push - _wob * 60.0 - _wobv * 4.5) * dt
+		_wob = (_wob + _wobv * dt).clampf(-0.35, 0.35)
+		_body.get_meta("cornet").rotation = Vector3(_wob.x, 0, _wob.y)
+	_last_speed = speed
+	if _body.has_meta("gyro"):
+		var on := Time.get_ticks_msec() % 500 < 250
+		var l: Array = _body.get_meta("gyro")
+		l[0].visible = on
+		l[1].visible = not on
+	var night: bool = track != null and track.info.get("night", false)
+	if night and _beam == null:
+		var q := QuadMesh.new()
+		q.size = Vector2(6.0, 9.0)
+		_beam = Models.part(self, q, Scenery.shader("""
+render_mode unshaded, blend_add, depth_draw_never, shadows_disabled;
+void fragment(){
+	float far = 1.0 - UV.y;
+	float a = 0.0;
+	for (int i = 0; i < 2; i++){
+		float x = (UV.x - 0.5) * 6.0 - (float(i) - 0.5) * 1.1;
+		float w = 0.35 + far * 1.5;
+		a += exp(-x * x / (w * w)) * (0.4 + 0.6 * exp(-far * 1.5));
+	}
+	ALBEDO = vec3(1.0, 0.83, 0.52) * a * 0.3 * smoothstep(0.0, 0.05, far) * (1.0 - smoothstep(0.35, 1.0, far));
+}
+"""), Vector3(0, 0.12, 5.6), Vector3.ONE, Vector3(-PI / 2, PI, 0))
+		_beam.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	if _beam:
+		_beam.visible = night
 
 func set_look(l: Dictionary) -> void:
 	if l == look:
@@ -603,7 +642,7 @@ func _make_skid() -> void:
 	n.multimesh = _skid
 	n.top_level = true
 	n.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
-	n.custom_aabb = AABB(Vector3(-80, -10, -60), Vector3(160, 20, 120))
+	n.custom_aabb = AABB(Vector3(-120, -10, -90), Vector3(240, 20, 180))
 	var m := StandardMaterial3D.new()
 	m.diffuse_mode = BaseMaterial3D.DIFFUSE_LAMBERT
 	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED

@@ -137,7 +137,7 @@ func _tick() -> void:
 		if after > 1.0 and shots != "": shot("arrivee"); quit(); return
 		if all: _end()
 	elif solo and laps.size() == 3: _end()
-	if t > 110.0: fail("course non terminée en 110 s"); _end()
+	if t > 170.0: fail("course non terminée en 170 s"); _end()
 
 func _end() -> void:
 	physics_frame.disconnect(_tick)

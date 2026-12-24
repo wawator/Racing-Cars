@@ -147,7 +147,7 @@ func _world() -> void:
 	add_child(sun)
 	cam = Camera3D.new()
 	cam.fov = 38
-	cam.far = 400
+	cam.far = 600
 	cam.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
 	add_child(cam)
 
@@ -159,7 +159,12 @@ func _use_map(m: String) -> void:
 		return
 	if not _worlds.has(m):
 		var t := Track.new(m)
-		var s: Scenery = Garden.new() if m == "jardin" else Scenery.new()
+		var s: Scenery
+		match m:
+			"jardin": s = Garden.new()
+			"bain": s = Bathroom.new()
+			"chambre": s = Bedroom.new()
+			_: s = Scenery.new()
 		s.main = self
 		add_child(t)
 		add_child(s)
@@ -171,6 +176,7 @@ func _use_map(m: String) -> void:
 	track = _worlds[m][0]
 	_scene = _worlds[m][1]
 	env.background_color = _scene.sky()
+	light()
 	best = bests.get(m, 0.0)
 	for c in cars:
 		c.track = track
@@ -178,6 +184,15 @@ func _use_map(m: String) -> void:
 		c.wipe_skids()
 	if _map:
 		_map.set_track(track)
+
+## Ambiance de la carte : plein jour, ou chambre éclairée par la veilleuse.
+var power := [0.95, 0.42]
+func light() -> void:
+	var m := _scene.mood()
+	sun.light_color = m[0]
+	sun.light_energy = power[0] * m[1]
+	env.ambient_light_color = m[2]
+	env.ambient_light_energy = power[1] * m[3]
 
 ## Choix de la carte à l'accueil.
 func next_map() -> void:
@@ -197,8 +212,11 @@ func _grid(front := false) -> void:
 		order = [car, cars[1], cars[2], cars[3]]   # à l'accueil, le joueur est en vedette
 	elif not solo:
 		order = [cars[1], cars[2], cars[3], car]
-	var rivals := ["muscle", "buggy", "kart", "citadine"]
+	# trois adversaires différents à chaque course
+	var rivals := Models.KINDS.duplicate()
 	rivals.erase(chosen)
+	if not front:
+		rivals.shuffle()
 	for i in 4:
 		cars[i].remote = false
 		cars[i].set_look(garage[chosen] if i == 0 else Models.clean({"kind": rivals[i - 1]}))
@@ -378,10 +396,8 @@ func _physics_process(dt: float) -> void:
 func _race(dt: float) -> void:
 	race_time += dt
 	lap_time += dt
-	var snail := track.snail_at(race_time)
-	track.hazards.clear()
-	if snail != Vector2.INF:
-		track.hazards.append(snail)
+	var movers := track.movers(race_time)
+	track.hazards.assign(movers)
 	for k in surprises.peels:
 		track.hazards.append(surprises.peels[k].pos)
 	var lead := car.progress
@@ -406,8 +422,8 @@ func _race(dt: float) -> void:
 				c.top_speed = base_speed * (PACE[cfg.niveau] + spread + clampf(gap / 45.0, -1, 1) * 0.05)
 			ais[i].think(race_time, field)
 			c.step(dt, ais[i].steer, ais[i].drift)
-		if snail != Vector2.INF:
-			c.bonk(snail, 2.3)
+		for m in movers:
+			c.bonk(m, 2.3)
 		if c.wrong_time > 1.6:
 			c.place(c.idx)
 	for i in field.size():
@@ -505,7 +521,7 @@ func _home_view(dt: float) -> void:
 func honk() -> void:
 	if _hop and _hop.is_running():
 		return
-	sfx.shot("horn", {"citadine": 1.25, "buggy": 0.95, "muscle": 0.75, "kart": 1.6}[car.kind])
+	sfx.shot("horn", {"citadine": 1.25, "buggy": 0.95, "muscle": 0.75, "kart": 1.6, "glaces": 1.45, "police": 1.1}[car.kind])
 	_buzz(20)
 	_hop = create_tween().set_process_mode(Tween.TWEEN_PROCESS_PHYSICS)
 	var b := car._body
@@ -870,7 +886,7 @@ func _load() -> void:
 			garage[k].kind = k
 		chosen = Models.clean({"kind": f.get_value("garage", "choix", "citadine")}).kind
 		for m in Track.MAPS:
-			bests[m] = f.get_value("jeu", "record" if m == "cuisine" else "record_" + m, 0.0)
+			bests[m] = f.get_value("jeu", "record2_" + m, 0.0)
 		for k in DEFAULTS:
 			cfg[k] = f.get_value("reglages", k, DEFAULTS[k])
 
@@ -878,7 +894,7 @@ func _save() -> void:
 	var f := ConfigFile.new()
 	bests[track.map] = best
 	for m in bests:
-		f.set_value("jeu", "record" if m == "cuisine" else "record_" + m, bests[m])
+		f.set_value("jeu", "record2_" + m, bests[m])
 	f.set_value("garage", "choix", chosen)
 	for k in garage:
 		f.set_value("garage", k, garage[k])
