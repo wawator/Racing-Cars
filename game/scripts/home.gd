@@ -6,6 +6,7 @@ extends Control
 var main
 var _splash: TextureRect
 var _level: Button
+var _map: Button
 var _record: Label
 var _logo: TextureRect
 var _t := 0.0
@@ -52,6 +53,11 @@ func _ready() -> void:
 	r.offset_bottom = -30
 	_record = main._label(26, r)
 	_record.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_map = _btn("", "2f9e5b", "course", 28, 76, func():
+		main.next_map()
+		refresh())
+	_map.custom_minimum_size.x = 340
+	r.add_child(_map)
 	_level = _btn("", "ffd35a", "coupe", 28, 76, func():
 		main.cfg.niveau = (int(main.cfg.niveau) + 1) % 3
 		main._apply_cfg())
@@ -102,6 +108,7 @@ func leave_splash() -> void:
 	tw.tween_callback(s.queue_free)
 
 func refresh() -> void:
+	_map.text = "Carte : " + Track.MAPS[main.cfg.carte].name
 	_level.text = "Robots : " + ["faciles", "normaux", "costauds"][main.cfg.niveau]
 	_record.text = "Record du tour : " + main.fmt(main.best) if main.best > 0.0 else "Touche ta voiture !"
 

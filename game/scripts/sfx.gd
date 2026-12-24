@@ -59,6 +59,15 @@ func _ready() -> void:
 			return 0.0
 		return (signf(sin(t * 392 * TAU)) + signf(sin(t * 494 * TAU))) * 0.13), -4)
 
+	_shots["box"] = _player(_wav(0.35, func(t, k): return sin(t * [784.0, 988.0, 1319.0][mini(int(k * 3), 2)] * TAU) * 0.35 * (1.0 - k)), -6)
+	_shots["slip"] = _player(_wav(0.8, func(t, k): return sin(TAU * (1300.0 * t - 620.0 * t * t)) * 0.3 * (1.0 - k)), -6)
+	var sp := {"y": 0.0}
+	_shots["splat"] = _player(_wav(0.45, func(t, k):
+		sp.y += (randf_range(-1, 1) - sp.y) * lerpf(0.45, 0.05, k)
+		return (sp.y * 1.4 + 0.3 * sin(t * lerpf(240, 70, k) * TAU)) * pow(1.0 - k, 1.5)), -3)
+	_shots["pop"] = _player(_wav(0.7, func(t, _k): return randf_range(-1, 1) * pow(1.0 - fmod(t * 14.0, 1.0), 9.0) * 0.6), -5)
+	_shots["bubble"] = _player(_wav(0.4, func(t, k): return sin(TAU * (300.0 * t + 700.0 * t * t)) * 0.35 * (1.0 - k)), -6)
+
 func shot(n: String, pitch := 1.0) -> void:
 	if _shots.has(n):
 		_shots[n].pitch_scale = pitch

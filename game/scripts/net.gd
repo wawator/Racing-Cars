@@ -9,13 +9,14 @@ extends Node
 
 signal lobby_changed
 signal found_changed
-signal started(roster: Array, speed: float, race: int)
+signal started(roster: Array, speed: float, race: int, map: String, fun: bool)
+signal event(slot: int, what: String, data: Array)
 signal closed(reason: String)
 signal taken_over(slot: int)
 
 const PORT := 24555
 const ASK_PORT := 24556
-const VERSION := 6
+const VERSION := 7
 const ASK := "MINIDRIFT?"
 
 var active := false
@@ -165,7 +166,7 @@ func _lobby(p: Dictionary) -> void:
 
 # ---------------------------------------------------------------- course
 
-func start(speed: float) -> void:
+func start(speed: float, map := "cuisine", fun := true) -> void:
 	if not hosting:
 		return
 	var humans := []
@@ -180,10 +181,10 @@ func start(speed: float) -> void:
 		var k: String = free.pop_front()
 		r.append({"peer": 1, "name": Models.NAMES[k], "look": Models.clean({"kind": k}), "robot": true})
 	r.append_array(humans)       # les robots partent devant, comme en solo
-	_start.rpc(r, speed, race + 1)
+	_start.rpc(r, speed, race + 1, map, fun)
 
 @rpc("authority", "call_local", "reliable")
-func _start(r: Array, speed: float, n: int) -> void:
+func _start(r: Array, speed: float, n: int, map: String, fun: bool) -> void:
 	# pas encore accepté dans le salon : cette course n'est pas pour nous
 	var mine := false
 	for e in r:
@@ -193,7 +194,7 @@ func _start(r: Array, speed: float, n: int) -> void:
 	roster = r
 	race = n
 	racing = true
-	started.emit(r, speed, n)
+	started.emit(r, speed, n, map if Track.MAPS.has(map) else "cuisine", fun)
 
 @rpc("authority", "call_local", "reliable")
 func _takeover(slot: int) -> void:
@@ -201,6 +202,17 @@ func _takeover(slot: int) -> void:
 		roster[slot].peer = 1
 		roster[slot].robot = true
 		taken_over.emit(slot)
+
+## Surprises : boîte prise, peau posée ou écrasée, ketchup.
+func tell(slot: int, what: String, data := []) -> void:
+	if active and slot >= 0:
+		_event.rpc(race, slot, what, data)
+
+@rpc("any_peer", "call_remote", "reliable")
+func _event(n: int, slot: int, what: String, data: Array) -> void:
+	if n != race or slot < 0 or slot >= roster.size() or roster[slot].peer != multiplayer.get_remote_sender_id():
+		return
+	event.emit(slot, what, data)
 
 func send(slot: int, state: PackedFloat32Array) -> void:
 	_state.rpc(race, slot, state)

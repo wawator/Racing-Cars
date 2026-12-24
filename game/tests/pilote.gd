@@ -8,6 +8,12 @@ var solo := false
 var ride := "citadine"
 var level := 1
 var shots := ""
+var card := "cuisine"
+var items := true
+var jumps := 0
+var spins := 0
+var used := 0
+var blind := 0
 var ok := true
 var t := 0.0
 var frame := 0
@@ -20,6 +26,7 @@ var last_time := 0.0
 var after := 0.0
 var ranks: Array[int] = []
 var respawns := 0
+var above := {}      # paires dont une voiture saute (ou vient de sauter) par-dessus l'autre
 
 class Bot extends Pads:
 	var ai: Ai
@@ -31,6 +38,8 @@ func _initialize() -> void:
 		if a.begins_with("--shots="): shots = a.substr(8)
 		if a.begins_with("--niveau="): level = int(a.substr(9))
 		if a == "--solo": solo = true
+		if a == "--sans": items = false
+		if a.begins_with("--carte="): card = a.substr(8)
 		if a.begins_with("--voiture="): ride = a.substr(10)
 	seed(7)
 	_geometry()
@@ -43,7 +52,7 @@ func fail(s: String) -> void:
 	print("ECHEC : " + s)
 
 func _geometry() -> void:
-	var tr := Track.new()
+	var tr := Track.new(card)
 	var n := tr.size()
 	var mind := INF
 	var maxc := 0.0
@@ -61,6 +70,8 @@ func shot(n: String) -> void:
 func _go() -> void:
 	main.cfg = main.DEFAULTS.duplicate()
 	main.cfg.niveau = level
+	main.cfg.carte = card
+	main.cfg.surprises = items
 	main.chosen = ride
 	main._apply_cfg()
 	main.best = 0.0
@@ -76,7 +87,12 @@ func _go() -> void:
 	main.pads.queue_free()
 	main.pads = bot
 	main.car.bumped.connect(func(_s): bumps += 1)
+	for c in main.cars:
+		c.landed.connect(func(_v): jumps += 1)
+		c.spun.connect(func(): spins += 1)
 	main.start_race(solo)
+	if main.track.map != card: fail("mauvaise carte")
+	if main.surprises.on == solo and items: fail("surprises au mauvais moment")
 	physics_frame.connect(_tick)
 
 func _tick() -> void:
@@ -87,6 +103,16 @@ func _tick() -> void:
 		if frame % 200 == 160 and frame > 400 and frame < 2000: shot("course%d" % (frame / 200))
 	if main.state == 2:
 		main.ais[0].think(t, main.cars)
+		# le joueur se sert de sa surprise après une seconde
+		if main.car.item != "":
+			main.car.item_age += 1.0 / 120
+			if main.car.item_age > 1.0:
+				main.pads.used.emit() if main.pads.used.get_connections().size() else main.surprises.use(main.car)
+				if main.car.item == "": used += 1
+				if main.car.item != "" and main.car.spin <= 0.0: fail("surprise non utilisée")
+		if main.surprises.splat.visible: blind += 1
+		for c in main.cars:
+			if not is_finite(c.pos.x) or c.alt > 6.0: fail("voiture envolée"); _end(); return
 		if main.lap != last_lap:
 			laps.append(last_time)
 			last_lap = main.lap
@@ -100,6 +126,8 @@ func _tick() -> void:
 		if not solo:
 			for i in 4:
 				for j in range(i + 1, 4):
+					if absf(main.cars[i].alt - main.cars[j].alt) > 0.8: above[i * 4 + j] = t
+					if t - above.get(i * 4 + j, -9.0) < 0.15: continue
 					overlap = maxf(overlap, 2 * Car.RADIUS - main.cars[i].pos.distance_to(main.cars[j].pos))
 	if main.state == 4:
 		if after == 0.0: laps.append(last_time)
@@ -123,6 +151,7 @@ func _end() -> void:
 		if main.standings()[main.rank - 1] != main.car: fail("place affichée fausse")
 		print("   chocs du robot %d, remises en piste %d, chevauchement max %.2f, places à chaque tour %s" % [bumps, respawns, overlap, ranks])
 		if overlap > 0.8: fail("voitures l'une dans l'autre")
+	print("   carte %s : sauts %d, glissades sur banane %d, surprises du joueur %d, ketchup %.1f s" % [card, jumps, spins, used, blind / 120.0])
 	if low > 0.88: fail("voiture trop près du bord bas")
 	print("RESULTAT : " + ("OK" if ok else "ECHEC"))
 	quit(0 if ok else 1)

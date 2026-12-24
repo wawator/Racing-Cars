@@ -14,7 +14,11 @@ static func install_font() -> void:
 	ThemeDB.get_default_theme().default_font = f
 
 static func icon(n: String) -> Texture2D:
-	return load(DIR + "icone-" + n + ".png")
+	# gardée en mémoire : une image chargée le temps d'un dessin s'afficherait en blanc
+	var k := "icone-" + n
+	if not _cache.has(k):
+		_cache[k] = load(DIR + k + ".png")
+	return _cache[k]
 
 ## Image de bouton affichée 2,2 fois plus petite que ses pixels : nette sur un écran fin.
 static func _plate_tex(n: String) -> Texture2D:

@@ -7,10 +7,15 @@ const LEVELS := ["FACILE", "NORMAL", "DIFFICILE"]
 const PACE := [0.86, 0.94, 0.965]      # vitesse des adversaires / vitesse du joueur
 const SAVE := "user://reglages.cfg"
 const DEFAULTS := {"vitesse": 20.0, "direction": 2.0, "glisse": 1.5, "zoom": 1.2, "suivre": true, "boutons": false,
-	"commandes_y": 0.7, "course_pouce": 100.0, "son": true, "niveau": 1}
+	"commandes_y": 0.7, "course_pouce": 100.0, "son": true, "niveau": 1,
+	"carte": "cuisine", "surprises": true}
 
 var cfg := DEFAULTS.duplicate()
-var best := 0.0
+var best := 0.0                   # record de la carte en cours
+var bests := {}
+var surprises: Surprises
+var _worlds := {}                 # cartes déjà construites
+var _scene: Scenery
 var garage := {}                  # apparence enregistrée de chaque voiture
 var chosen := "citadine"
 var base_speed := 20.0
@@ -63,6 +68,7 @@ var _lobby_list: VBoxContainer
 var _lobby_create: Button
 var _lobby_start: Button
 var _lobby_robots: Button
+var _lobby_map: Button
 var _lobby_back: Button
 var _lobby_manual: HBoxContainer
 var _panel: PanelContainer
@@ -75,9 +81,7 @@ func _ready() -> void:
 	Deco.install_font()
 	_load()
 	_world()
-	track = Track.new()
-	add_child(track)
-	add_child(Scenery.new())
+	_use_map(cfg.carte)
 	car = Car.new()
 	car.track = track
 	add_child(car)
@@ -97,6 +101,7 @@ func _ready() -> void:
 	net.lobby_changed.connect(func(): _fill_lobby())
 	net.found_changed.connect(func(): _fill_lobby())
 	net.started.connect(_net_race)
+	net.event.connect(func(s, w, d): surprises.heard(s, w, d))
 	net.taken_over.connect(_net_takeover)
 	net.closed.connect(func(why):
 		_lobby_note.text = why
@@ -104,6 +109,11 @@ func _ready() -> void:
 	car.boosted.connect(func(_l): sfx.shot("boost"); _buzz(45))
 	car.level_up.connect(func(l): sfx.shot("level%d" % l); _buzz(14))
 	car.bumped.connect(func(s): sfx.shot("bump"); _buzz(25); _shake = minf(s * 0.04, 0.4))
+	car.landed.connect(func(_v): sfx.shot("bump", 0.8); _buzz(30); _shake = 0.25)
+	car.spun.connect(func(): sfx.shot("slip"); _buzz(80))
+	surprises = Surprises.new()
+	surprises.main = self
+	add_child(surprises)
 	_ui()
 	_apply_cfg()
 	_grid(true)
@@ -141,10 +151,47 @@ func _world() -> void:
 	cam.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
 	add_child(cam)
 
+## Change de carte ; chacune n'est construite qu'une fois.
+func _use_map(m: String) -> void:
+	if not Track.MAPS.has(m):
+		m = "cuisine"
+	if track and track.map == m:
+		return
+	if not _worlds.has(m):
+		var t := Track.new(m)
+		var s: Scenery = Garden.new() if m == "jardin" else Scenery.new()
+		s.main = self
+		add_child(t)
+		add_child(s)
+		_worlds[m] = [t, s]
+	for k in _worlds:
+		for n: Node3D in _worlds[k]:
+			n.visible = k == m
+			n.process_mode = Node.PROCESS_MODE_INHERIT if k == m else Node.PROCESS_MODE_DISABLED
+	track = _worlds[m][0]
+	_scene = _worlds[m][1]
+	env.background_color = _scene.sky()
+	best = bests.get(m, 0.0)
+	for c in cars:
+		c.track = track
+		c.idx = 0
+		c.wipe_skids()
+	if _map:
+		_map.set_track(track)
+
+## Choix de la carte à l'accueil.
+func next_map() -> void:
+	var l := Track.MAPS.keys()
+	cfg.carte = l[(l.find(cfg.carte) + 1) % l.size()]
+	_grid(state == MENU)
+	_save()
+	sfx.shot("beep")
+
 # ---------------------------------------------------------------- course
 
 ## Grille de départ : le joueur part dernier, à lui de remonter.
 func _grid(front := false) -> void:
+	_use_map(cfg.carte)
 	var order: Array[Car] = [car]
 	if front:
 		order = [car, cars[1], cars[2], cars[3]]   # à l'accueil, le joueur est en vedette
@@ -156,9 +203,11 @@ func _grid(front := false) -> void:
 		cars[i].remote = false
 		cars[i].set_look(garage[chosen] if i == 0 else Models.clean({"kind": rivals[i - 1]}))
 		cars[i].set_label("toi" if i == 0 else Models.NAMES[cars[i].kind], false)
+	_fun = cfg.surprises and not front
 	_apply_cfg()
 	_line_up(order)
 
+var _fun := true
 func _line_up(order: Array[Car]) -> void:
 	field = order
 	for c in cars:
@@ -172,6 +221,7 @@ func _line_up(order: Array[Car]) -> void:
 	lap = 1
 	lap_time = 0.0
 	race_time = 0.0
+	surprises.reset(_fun and not solo)
 	_snap_camera()
 
 func start_race(alone := false) -> void:
@@ -189,8 +239,10 @@ func _countdown() -> void:
 # ---------------------------------------------------------------- Wi-Fi
 
 ## Même course sur tous les téléphones : l'hôte envoie la grille et la vitesse.
-func _net_race(roster: Array, speed: float, _n: int) -> void:
+func _net_race(roster: Array, speed: float, _n: int, map: String, fun: bool) -> void:
 	solo = false
+	_fun = fun
+	_use_map(map)
 	var me := multiplayer.get_unique_id()
 	var order: Array[Car] = []
 	var next := 1
@@ -249,6 +301,8 @@ func _fill_lobby() -> void:
 	_lobby_manual.visible = not net.active
 	_lobby_start.visible = net.hosting
 	_lobby_robots.visible = net.hosting
+	_lobby_map.visible = net.hosting
+	_lobby_map.text = "Carte  :  " + Track.MAPS[cfg.carte].name
 	_lobby_back.text = "Quitter la partie" if net.active else "Retour"
 	_again.visible = not net.active or net.hosting
 	_again.text = "Rejouer" if not net.active else "Relancer pour tout le monde"
@@ -324,6 +378,12 @@ func _physics_process(dt: float) -> void:
 func _race(dt: float) -> void:
 	race_time += dt
 	lap_time += dt
+	var snail := track.snail_at(race_time)
+	track.hazards.clear()
+	if snail != Vector2.INF:
+		track.hazards.append(snail)
+	for k in surprises.peels:
+		track.hazards.append(surprises.peels[k].pos)
 	var lead := car.progress
 	if net.active:
 		for i in net.roster.size():
@@ -346,11 +406,14 @@ func _race(dt: float) -> void:
 				c.top_speed = base_speed * (PACE[cfg.niveau] + spread + clampf(gap / 45.0, -1, 1) * 0.05)
 			ais[i].think(race_time, field)
 			c.step(dt, ais[i].steer, ais[i].drift)
+		if snail != Vector2.INF:
+			c.bonk(snail, 2.3)
 		if c.wrong_time > 1.6:
 			c.place(c.idx)
 	for i in field.size():
 		for j in range(i + 1, field.size()):
 			Car.collide(field[i], field[j])
+	surprises.step(dt)
 	for c in field:
 		if not solo and not c.remote and c.finish_time < 0.0 and c.progress >= LAPS * track.size():
 			c.finish_time = race_time
@@ -379,7 +442,8 @@ func _laps() -> void:
 	if car.progress < lap * track.size():
 		return
 	var txt := "Tour %d   %s" % [lap, fmt(lap_time)]
-	if best <= 0.0 or lap_time < best:
+	# avec les surprises, le chrono ne compte pas
+	if (solo or not surprises.on) and (best <= 0.0 or lap_time < best):
 		best = lap_time
 		_save()
 		txt = "MEILLEUR TOUR   " + fmt(lap_time)
@@ -542,8 +606,10 @@ func _button(t: String, c: Color, cb: Callable) -> Button:
 func _ui() -> void:
 	var ui := CanvasLayer.new()
 	add_child(ui)
+	ui.add_child(surprises.splat)
 	pads = Pads.new()
 	pads.car = car
+	pads.used.connect(func(): surprises.use(car))
 	ui.add_child(pads)
 	_time = _label(52, ui)
 	_time.position = Vector2(60, 18)
@@ -589,7 +655,7 @@ func _ui() -> void:
 		l.add_theme_constant_override("outline_size", 0)
 		_rows.append(l)
 	_again = _button("Rejouer", Color("f57c1f"), func():
-		if net.active: net.start(cfg.vitesse)
+		if net.active: net.start(cfg.vitesse, cfg.carte, cfg.surprises)
 		else: start_race(false))
 	rv.add_child(_again)
 	_wait = _label(26, rv)
@@ -622,8 +688,12 @@ func _ui() -> void:
 			_lobby_note.text = "Impossible de créer la partie"
 			net.search(true))
 	lv.add_child(_lobby_create)
-	_lobby_start = _button("Lancer la course", Color("2f9e5b"), func(): net.start(cfg.vitesse))
+	_lobby_start = _button("Lancer la course", Color("2f9e5b"), func(): net.start(cfg.vitesse, cfg.carte, cfg.surprises))
 	lv.add_child(_lobby_start)
+	_lobby_map = _button("", Color("2f7fb8"), func():
+		next_map()
+		_fill_lobby())
+	lv.add_child(_lobby_map)
 	_lobby_robots = _button("Compléter avec des robots  :  OUI", Color("2f7d56"), func():
 		net.robots = not net.robots
 		_lobby_robots.text = "Compléter avec des robots  :  " + ("OUI" if net.robots else "NON"))
@@ -670,11 +740,12 @@ func _ui() -> void:
 	_panel_title = _label(46, left)
 	var help := _label(22, left)
 	help.add_theme_constant_override("outline_size", 0)
-	help.text = "Pouce gauche : pousse à gauche ou à droite.\nPouce droit : tiens DRIFT en tournant,\npuis lâche pour déclencher le turbo."
+	help.text = "Pouce gauche : pousse à gauche ou à droite.\nPouce droit : tiens DRIFT en tournant,\npuis lâche pour déclencher le turbo.\nSurprise : touche le rond au-dessus de DRIFT."
 	if Ordi.here():
-		help.text = "Flèches gauche et droite : tourner.\nEspace : tiens en tournant pour drifter,\npuis lâche pour déclencher le turbo."
+		help.text = "Flèches gauche et droite : tourner.\nEspace : tiens en tournant pour drifter,\npuis lâche pour déclencher le turbo.\nFlèche haut : lancer ta surprise."
 	_slider(left, "commandes_y", "Position volant", 0.4, 0.8, 0.01)
 	_slider(left, "course_pouce", "Course du pouce", 50, 180, 5)
+	_check(left, "surprises", "Boîtes surprises")
 	_resume = _button("Reprendre", Color("2f9e5b"), func(): _set_state(RACE if count <= 0.0 else COUNT))
 	left.add_child(_resume)
 	_restart = _button("Recommencer", Color("f57c1f"), func(): start_race(solo))
@@ -699,7 +770,9 @@ func _ui() -> void:
 	_check(right, "boutons", "Deux flèches au lieu du volant")
 	_check(right, "son", "Son")
 	right.add_child(_button("Réglages d'origine", Color("4d4d61"), func():
+		var here: String = cfg.carte
 		cfg = DEFAULTS.duplicate()
+		cfg.carte = here
 		for k in _sliders:
 			if _sliders[k] is HSlider:
 				_sliders[k].value = cfg[k]
@@ -796,13 +869,16 @@ func _load() -> void:
 			garage[k] = Models.clean(f.get_value("garage", k, garage[k]))
 			garage[k].kind = k
 		chosen = Models.clean({"kind": f.get_value("garage", "choix", "citadine")}).kind
-		best = f.get_value("jeu", "record", 0.0)
+		for m in Track.MAPS:
+			bests[m] = f.get_value("jeu", "record" if m == "cuisine" else "record_" + m, 0.0)
 		for k in DEFAULTS:
 			cfg[k] = f.get_value("reglages", k, DEFAULTS[k])
 
 func _save() -> void:
 	var f := ConfigFile.new()
-	f.set_value("jeu", "record", best)
+	bests[track.map] = best
+	for m in bests:
+		f.set_value("jeu", "record" if m == "cuisine" else "record_" + m, bests[m])
 	f.set_value("garage", "choix", chosen)
 	for k in garage:
 		f.set_value("garage", k, garage[k])

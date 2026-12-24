@@ -8,6 +8,10 @@ var height := 0.7           # hauteur du centre du volant (0 = haut de l'écran)
 var reach := 100.0          # distance du pouce pour braquer à fond
 var active := false
 var car: Car
+var item := ""               # surprise en réserve
+var has_items := false
+
+signal used
 var _touch := not Ordi.here()   # sur ordinateur, le volant n'apparaît qu'au premier toucher
 var _left := -1
 var _right := -1
@@ -25,6 +29,13 @@ func _ready() -> void:
 func wheel_center() -> Vector2:
 	return Vector2(maxf(size.x * 0.16, RADIUS + 50.0), size.y * height)
 
+func item_center() -> Vector2:
+	return Vector2(size.x - 165, minf(size.y * height + 20, size.y - 130) - 205)
+
+func _unhandled_key_input(e: InputEvent) -> void:
+	if active and e.is_pressed() and not e.is_echo() and e.is_action("ui_up"):
+		used.emit()
+
 func release_all() -> void:
 	_left = -1
 	_right = -1
@@ -36,7 +47,9 @@ func _unhandled_input(e: InputEvent) -> void:
 		return
 	if e is InputEventScreenTouch:
 		_touch = true
-		if e.pressed:
+		if e.pressed and has_items and e.position.distance_to(item_center()) < 92.0:
+			used.emit()
+		elif e.pressed:
 			if e.position.x < size.x * 0.5:
 				if _left == -1:
 					_left = e.index
@@ -101,6 +114,15 @@ func _draw() -> void:
 	draw_arc(d, 84, 0, TAU, 64, Color(1, 1, 1, 0.45), 3, true)
 	var f := get_theme_default_font()
 	draw_string(f, d + Vector2(-80, 12), "DRIFT" if _touch else "ESPACE", HORIZONTAL_ALIGNMENT_CENTER, 160, 30, Color(1, 1, 1, 0.85))
+	if has_items:
+		var p := item_center()
+		draw_circle(p, 70, Color(1, 1, 1, 0.34) if item != "" else Color(1, 1, 1, 0.08))
+		draw_arc(p, 70, 0, TAU, 48, Color(1, 0.82, 0.3, 0.95) if item != "" else Color(1, 1, 1, 0.25), 5 if item != "" else 3, true)
+		if item != "":
+			var k := 118.0 + 7.0 * sin(Time.get_ticks_msec() * 0.007)
+			draw_texture_rect(Deco.icon(item), Rect2(p - Vector2.ONE * k / 2, Vector2.ONE * k), false)
+			if not _touch:
+				draw_string(f, p + Vector2(-80, 98), "FLÈCHE HAUT", HORIZONTAL_ALIGNMENT_CENTER, 160, 20, Color(1, 1, 1, 0.85))
 	if car.drifting:
 		var full: float = Car.LEVEL_TIMES[2]
 		var c: Color = Car.COLORS[car.level]

@@ -1,6 +1,6 @@
 # Brief : jeu de petites voitures (v1.2)
 
-Statut : **prototype 0.11 (écran de démarrage, accueil illustré, nouveaux boutons) à tester** (voir `game/`).
+Statut : **prototype 0.12 (carte Jardin et boîtes surprises) à tester** (voir `game/`).
 ✅ = décidé par toi · 💡 = proposition à valider
 
 ## En une phrase
@@ -105,12 +105,12 @@ But : vérifier que conduire est amusant avant de produire le reste.
 - Nom du jeu
 
 ## Prochaines cartes (idées illustrées dans `game/modeles/accueil/carte-*.jpg`, à choisir)
-- **Jardin** : terre qui glisse plus, règle-tremplin, pot de fleurs en tunnel, bac à sable, flaque de boue, escargot qui traverse
+- ✅ **Jardin** (fait en 0.12) : terre qui glisse plus, règle-tremplin, pot de fleurs en tunnel, bac à sable, flaque de boue, escargot qui traverse
 - **Salle de bain** : bord de baignoire, pont en tapis de bain, tunnel en rouleau de papier toilette, savon glissant, canard géant
 - **Chambre la nuit** : rampe de livres, tunnel de cubes, petit train qui coupe la route, veilleuse et guirlandes
 
 ## Idées pour rendre le jeu plus drôle (à choisir)
-1. Boîtes surprises : peau de banane, ketchup sur l'écran des autres, bouclier de mousse, popcorn turbo
+1. ✅ (fait en 0.12) Boîtes surprises : peau de banane, ketchup sur l'écran des autres, bouclier de mousse, popcorn turbo
 2. Pièges vivants du décor : grille-pain qui éjecte ses tartines, œuf qui roule, escargot, canard
 3. Klaxons rigolos à choisir au garage, têtes et chapeaux pour le pilote
 4. Podium de fin avec danse du gagnant et confettis

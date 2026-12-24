@@ -95,7 +95,15 @@ void fragment(){
 }
 """)
 
+var main
+
+func sky() -> Color:
+	return Color("9cc4bd")
+
 func _ready() -> void:
+	build()
+
+func build() -> void:
 	_counter()
 	_kitchen()
 	# entre les deux longues lignes droites
@@ -123,7 +131,7 @@ func _ready() -> void:
 	_towel(Vector3(-46, 0, -5), 0.08)
 	_spoon(Vector3(14, 0.45, 40.6), 1.62)
 	_spoon(Vector3(-30, 0.45, 40.4), -1.5)
-	for f in Track.FLOUR:
+	for f in Track.MAPS.cuisine.patches:
 		_flour(f[0], f[1])
 
 func _counter() -> void:

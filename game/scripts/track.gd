@@ -5,32 +5,52 @@ extends Node3D
 const HALF := 4.0          # demi-largeur de la route
 const WALL := 5.6          # distance du centre aux barrières
 const STEP := 0.5
-## x, z, rayon du virage
-const CORNERS := [
-	[52.0, 30.0, 11.0], [52.0, 8.0, 11.0], [8.0, 8.0, 10.0], [8.0, -12.0, 10.0],
-	[52.0, -12.0, 10.0], [52.0, -32.0, 10.0], [-12.0, -32.0, 14.0],
-	[-24.0, 8.0, 10.0], [-52.0, 8.0, 11.0], [-52.0, 30.0, 11.0],
-]
-const FLOUR := [[Vector2(30, 8), 4.5], [Vector2(-18, -11), 5.0]]
+## Les cartes. corners : x, z, rayon du virage. patches : centre, rayon, matière.
+## ramps : indice, décalage latéral, demi-largeur, longueur, hauteur. boxes : indices des rangées de surprises.
+const MAPS := {
+	"cuisine": {
+		"name": "La cuisine", "grip": 1.0,
+		"corners": [
+			[52.0, 30.0, 11.0], [52.0, 8.0, 11.0], [8.0, 8.0, 10.0], [8.0, -12.0, 10.0],
+			[52.0, -12.0, 10.0], [52.0, -32.0, 10.0], [-12.0, -32.0, 14.0],
+			[-24.0, 8.0, 10.0], [-52.0, 8.0, 11.0], [-52.0, 30.0, 11.0]],
+		"patches": [[Vector2(30, 8), 4.5, "farine"], [Vector2(-18, -11), 5.0, "farine"]],
+		"ramps": [], "boxes": [70, 330, 480], "snail": -1},
+	"jardin": {
+		"name": "Le jardin", "grip": 0.8,
+		"corners": [
+			[54.0, 30.0, 13.0], [53.0, -33.0, 12.4], [27.0, -31.0, 13.0], [29.0, 8.0, 12.0], [1.0, 9.0, 12.0],
+			[3.0, -33.0, 13.0], [-54.0, -30.0, 13.0], [-53.0, -3.0, 12.0], [-24.0, -6.0, 12.0], [-24.0, 30.0, 13.0]],
+		"patches": [[Vector2(29.6, -9), 4.2, "boue"], [Vector2(-22.5, 11), 3.6, "boue"], [Vector2(-39, -4.5), 6.5, "sable"]],
+		"ramps": [[138, 0.0, 2.1, 8.0, 1.5]], "boxes": [690, 226, 392], "snail": 40},
+}
+## matière -> adhérence, vitesse
+const SURFACES := {"farine": [0.55, 1.0], "boue": [0.5, 0.74], "sable": [0.88, 0.85]}
 
+var map := "cuisine"
+var info: Dictionary
+var hazards: Array[Vector2] = []     # ce que les robots contournent
 var pts: PackedVector2Array = []
 var tan: PackedVector2Array = []
 var curv: PackedFloat32Array = []
 
-func _init() -> void:
+func _init(m := "cuisine") -> void:
+	map = m
+	info = MAPS[m]
 	_sample()
 
 func _sample() -> void:
 	var raw: PackedVector2Array = [Vector2(0, 30)]
-	var n := CORNERS.size()
+	var corners: Array = info.corners
+	var n := corners.size()
 	for i in n:
-		var a := Vector2(CORNERS[(i - 1 + n) % n][0], CORNERS[(i - 1 + n) % n][1])
-		var p := Vector2(CORNERS[i][0], CORNERS[i][1])
-		var b := Vector2(CORNERS[(i + 1) % n][0], CORNERS[(i + 1) % n][1])
+		var a := Vector2(corners[(i - 1 + n) % n][0], corners[(i - 1 + n) % n][1])
+		var p := Vector2(corners[i][0], corners[i][1])
+		var b := Vector2(corners[(i + 1) % n][0], corners[(i + 1) % n][1])
 		var u := (a - p).normalized()
 		var v := (b - p).normalized()
 		var half_ang := acos(clampf(u.dot(v), -1, 1)) * 0.5
-		var r: float = CORNERS[i][2]
+		var r: float = corners[i][2]
 		var c := p + (u + v).normalized() * (r / sin(half_ang))
 		var s := p + u * (r / tan(half_ang))
 		var e := p + v * (r / tan(half_ang))
@@ -76,15 +96,49 @@ func nearest(p: Vector2, last: int, window := 24) -> int:
 			best = i
 	return best
 
-func in_flour(p: Vector2) -> bool:
-	for f in FLOUR:
+## Matière sous la voiture : [adhérence, vitesse].
+func surface(p: Vector2) -> Array:
+	for f in info.patches:
 		if p.distance_to(f[0]) < f[1]:
-			return true
-	return false
+			return SURFACES[f[2]]
+	return [1.0, 1.0]
+
+## Hauteur du sol : zéro, sauf sur un tremplin.
+## Contre le flanc d'un tremplin, la voiture est repoussée à côté.
+func ramp_side(p: Vector2, alt: float) -> Vector2:
+	for r in info.ramps:
+		if ground(p) - alt > 0.45:
+			var l: float = (p - pts[r[0]]).dot(normal(r[0])) - r[1]
+			if absf(l) <= r[2]:
+				return normal(r[0]) * (signf(l) * (r[2] + 0.02) - l)
+	return Vector2.ZERO
+
+func ground(p: Vector2) -> float:
+	for r in info.ramps:
+		var d: Vector2 = p - pts[r[0]]
+		var s: float = d.dot(tan[r[0]])
+		if s >= 0.0 and s <= r[3] and absf(d.dot(normal(r[0])) - r[1]) <= r[2]:
+			return r[4] * s / r[3]
+	return 0.0
+
+static func snail_wave(t: float) -> float:
+	return sin(t * 0.45 + 1.4)
+
+## L'escargot traverse sans fin, à la même place sur tous les téléphones.
+func snail_at(t: float) -> Vector2:
+	if info.snail < 0:
+		return Vector2.INF
+	# au départ il attend dans l'herbe, le temps que tout le monde passe
+	var side := lerpf(8.0, 4.3 * snail_wave(t), smoothstep(5.0, 10.0, t))
+	return pts[info.snail] + normal(info.snail) * side
 
 # ---------------------------------------------------------------- dessin
 
 func _ready() -> void:
+	if map == "jardin":
+		_dirt()
+		_hoses()
+		return
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
 	_strip(st, -WALL - 0.5, WALL + 0.5, 0.02, func(_i): return Color("4b4f5a"))
@@ -127,6 +181,138 @@ void fragment(){
 	mi.material_override = m
 	add_child(mi)
 	_barriers()
+
+## Chemin de terre : ornières au milieu, bords mangés par l'herbe.
+func _dirt() -> void:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	_strip(st, -WALL - 1.0, WALL + 1.0, 0.04, func(_i): return Color.WHITE)
+	var a := MeshInstance3D.new()
+	a.mesh = st.commit()
+	a.material_override = Scenery.shader("""
+render_mode diffuse_lambert;
+uniform sampler2D tex : source_color, filter_linear_mipmap, repeat_enable;
+uniform sampler2D grass : source_color, filter_linear_mipmap, repeat_enable;
+varying vec3 w;
+void vertex(){ w = VERTEX; }
+void fragment(){
+	vec3 d = texture(tex, w.xz / 11.0).rgb;
+	vec3 g = texture(grass, w.xz / 15.0).rgb * vec3(0.86, 0.9, 0.8);
+	float n = texture(tex, w.xz / 23.0).g * 5.0 + sin(UV.x * 1.3) * 0.12 + sin(UV.x * 0.37 + UV.y) * 0.2;
+	float e = abs(UV.y) + (n - 2.5) * 0.8;
+	float blade = texture(grass, w.xz / 6.0).g;
+	float k = smoothstep(4.1, 5.0, e + (blade - 0.35) * 2.2);
+	// ornières qui ondulent
+	float rut = 0.0;
+	for (int i = 0; i < 4; i++){
+		float c = -2.7 + 1.8 * float(i) + 0.45 * sin(UV.x * 0.09 + float(i) * 1.7);
+		rut += 1.0 - smoothstep(0.08, 0.5, abs(UV.y - c));
+	}
+	d *= mix(vec3(1.06, 1.0, 0.94), vec3(0.70, 0.62, 0.55), clamp(rut, 0.0, 1.0) * 0.55);
+	d *= 1.0 - 0.25 * smoothstep(3.2, 4.6, e);
+	ALBEDO = mix(d, g, k);
+	ROUGHNESS = 1.0;
+	SPECULAR = 0.1;
+}
+""", {"tex": Scenery.tex("terre"), "grass": Scenery.tex("herbe")})
+	add_child(a)
+	st = SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for s: float in [-1.0, 1.0]:
+		_strip(st, s * (HALF + 0.3) - 0.3, s * (HALF + 0.3) + 0.3, 0.07,
+			func(i): return (Color("d8483f") if (i / 4) % 2 == 0 else Color("f4efe2")),
+			func(i): return absf(curv[i]) > 0.03 and signf(curv[i]) == s)
+	for row in 2:
+		for col in 8:
+			var c := Color("f7f2e4") if (row + col) % 2 == 0 else Color("2a221c")
+			var x := pts[0].x + row
+			var z := pts[0].y - HALF + col
+			_quad(st, Vector3(x, 0.08, z), Vector3(x + 1, 0.08, z), Vector3(x + 1, 0.08, z + 1), Vector3(x, 0.08, z + 1), c, Vector4.ZERO)
+	var b := MeshInstance3D.new()
+	b.mesh = st.commit()
+	var m := Models.mat(Color.WHITE, 0.9)
+	m.vertex_color_use_as_albedo = true
+	m.vertex_color_is_srgb = true
+	b.material_override = m
+	add_child(b)
+
+## Bordures du jardin : tronçons de tuyau d'arrosage et clôtures de branchettes.
+func _hoses() -> void:
+	const PART := 53          # longueur d'un tronçon, en pas
+	var tube := SurfaceTool.new()
+	tube.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var ends: Array[Transform3D] = []
+	var posts: Array[Transform3D] = []
+	var twigs: Array[Transform3D] = []
+	var rnd := RandomNumberGenerator.new()
+	rnd.seed = 5
+	var n := pts.size()
+	for s: float in [-1.0, 1.0]:
+		var i := 0
+		var part := 0 if s < 0 else 1
+		while i < n:
+			var stop := mini(i + PART, n)
+			if n - stop < 20:
+				stop = n
+			if part % 3 != 2:
+				for h: float in [0.36, 0.98]:
+					var a := i + (2 if h > 0.5 else 0)
+					var b := stop - (3 if h > 0.5 else 0)
+					_tube(tube, s, a, b, h, 0.36)
+					for e: int in [a, b]:
+						ends.append(_edge(e, s, h) * Transform3D(Basis(Vector3.RIGHT, PI / 2)))
+				for k in range(i + 6, stop - 3, 14):
+					posts.append(_edge(k, s, 0.7).translated_local(Vector3(s * 0.42, 0, 0)))
+			else:
+				for k in range(i + 3, stop - 2, 4):
+					for j in 4:
+						var q := _edge(k, s, 0.28 + j * 0.27)
+						twigs.append(q * Transform3D(Basis(Vector3.UP, rnd.randf_range(-0.14, 0.14)) * Basis(Vector3.RIGHT, PI / 2 + rnd.randf_range(-0.1, 0.1)) * Basis(Vector3.UP, rnd.randf() * TAU), Vector3(rnd.randf_range(-0.16, 0.16), 0, 0)))
+				for k in range(i + 1, stop, 6):
+					posts.append(_edge(k, s, 0.75).translated_local(Vector3((0.3 if k % 12 < 6 else -0.3), 0, 0)))
+			i = stop
+			part += 1
+	var mi := MeshInstance3D.new()
+	mi.mesh = tube.commit()
+	mi.material_override = Scenery.shader("""
+render_mode diffuse_lambert;
+void fragment(){
+	vec2 p = vec2(UV.x * 5.0 + UV.y * 8.0, UV.x * 5.0 - UV.y * 8.0);
+	vec2 g = abs(fract(p) - 0.5);
+	float l = smoothstep(0.38, 0.48, max(g.x, g.y));
+	ALBEDO = mix(vec3(0.012, 0.23, 0.105), vec3(0.04, 0.40, 0.19), l);
+	ROUGHNESS = 0.35;
+	SPECULAR = 0.5;
+}
+""")
+	add_child(mi)
+	_multi(Scenery.lathe([Vector2(0, -0.5), Vector2(0.4, -0.5), Vector2(0.46, -0.44), Vector2(0.46, -0.2), Vector2(0.41, -0.15), Vector2(0.41, 0.15), Vector2(0.46, 0.2), Vector2(0.46, 0.44), Vector2(0.4, 0.5), Vector2(0, 0.5)], 14), ends, [], Models.mat(Color("d9a441"), 0.3))
+	var bark := Scenery.skin("ecorce", 0.95, Vector3(1, 1, 1), Color(1.25, 1.2, 1.15))
+	_multi(Scenery.lathe([Vector2(0.17, -0.75), Vector2(0.15, 0.7), Vector2(0.11, 0.76), Vector2(0, 0.78)], 8), posts, [], bark)
+	_multi(Scenery.lathe([Vector2(0, -1.35), Vector2(0.08, -1.34), Vector2(0.13, 0.2), Vector2(0.09, 1.3), Vector2(0, 1.32)], 6), twigs, [], bark)
+
+## Repère posé sur la barrière : Z le long de la piste.
+func _edge(i: int, s: float, h: float) -> Transform3D:
+	i = posmod(i, pts.size())
+	var p := pts[i] + normal(i) * s * (WALL + 0.35)
+	return Transform3D(Basis(Vector3.UP, atan2(tan[i].x, tan[i].y)), Vector3(p.x, h, p.y))
+
+func _tube(st: SurfaceTool, s: float, a: int, b: int, h: float, r: float) -> void:
+	var prev := _edge(a, s, h)
+	var i := a
+	while i < b:
+		var j := mini(i + 2, b)
+		var next := _edge(j, s, h)
+		for k in 9:
+			for e in 2:
+				for v: Array in ([[prev, k, i], [next, k, j], [next, k + 1, j]] if e == 0 else [[prev, k, i], [next, k + 1, j], [prev, k + 1, i]]):
+					var ang: float = TAU * v[1] / 9.0
+					var d := Vector3(cos(ang), sin(ang), 0)
+					st.set_normal(v[0].basis * d)
+					st.set_uv(Vector2(v[2] * STEP, v[1] / 9.0))
+					st.add_vertex(v[0] * (d * r))
+		prev = next
+		i = j
 
 func _strip(st: SurfaceTool, a: float, b: float, y: float, col: Callable, cond := Callable()) -> void:
 	for i in pts.size():

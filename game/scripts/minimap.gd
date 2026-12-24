@@ -8,6 +8,11 @@ var _line: PackedVector2Array = []
 
 func _ready() -> void:
 	mouse_filter = MOUSE_FILTER_IGNORE
+	set_track(track)
+
+func set_track(t: Track) -> void:
+	track = t
+	_line.clear()
 	for i in range(0, track.size(), 6):
 		_line.append(_at(track.pts[i]))
 	_line.append(_line[0])

@@ -11,6 +11,7 @@ var id := ""
 var done := false
 var joined := false
 var maxerr := 0.0
+var heard := {}
 var shots := ""
 
 class Bot extends Pads:
@@ -31,6 +32,9 @@ func _initialize() -> void:
 
 func _go() -> void:
 	main.cfg = main.DEFAULTS.duplicate()
+	# l'hôte choisit le jardin ; les autres sont restés sur la cuisine
+	if host: main.cfg.carte = "jardin"
+	main.net.event.connect(func(_s, w, _d): heard[w] = heard.get(w, 0) + 1)
 	main._apply_cfg()
 	main.garage.kart.paint = 3 if host else 6
 	var bot := Bot.new()
@@ -59,9 +63,10 @@ func _tick() -> void:
 	t += 1.0 / Engine.physics_ticks_per_second
 	if host and main.state == 5 and main.net.players.size() >= want and t > 2.0:
 		shot("salon")
-		main.net.start(main.cfg.vitesse)
+		main.net.start(main.cfg.vitesse, main.cfg.carte, main.cfg.surprises)
 	if main.state == 2 or main.state == 4:
 		if main.state == 2: main.ais[0].think(main.race_time, main.field)
+		if main.state == 2 and main.car.item != "": main.surprises.use(main.car)
 		for c in main.field:
 			if c.remote and c._net_pos != Vector2.INF and main.race_time > 1.0:
 				maxerr = maxf(maxerr, c.pos.distance_to(c._net_pos))
@@ -79,6 +84,8 @@ func _tick() -> void:
 			s += " %s%s=%.1f" % [c.kind, c.look.paint, c.finish_time]
 		print(id, " CLASSEMENT", s)
 		print(id, " écart visuel max %.2f, robots %d" % [maxerr, main.net.roster.filter(func(e): return e.robot).size()])
+		print(id, " carte %s, messages de surprises reçus : %s" % [main.track.map, heard])
+		if main.track.map != "jardin" or not heard.has("boite"): print(id, " ECHEC : carte ou surprises")
 		await create_timer(1.0).timeout
 		quit(0)
 	if t > 95.0:

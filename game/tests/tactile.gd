@@ -65,6 +65,14 @@ func _go() -> void:
 	await shot("accueil")
 	for b in main._home.find_children("*", "Button", true, false):
 		if b.text == "Chrono": start = b
+	var pick: Button = main._home._map
+	finger(0, center(pick), true); await ticks(3)
+	finger(0, center(pick), false); await ticks(3)
+	check("bouton Carte : on passe au jardin", main.track.map == "jardin" and pick.text.contains("jardin"))
+	await shot("accueil-jardin")
+	finger(0, center(pick), true); await ticks(3)
+	finger(0, center(pick), false); await ticks(3)
+	check("et on revient à la cuisine", main.track.map == "cuisine")
 	finger(0, center(start), true); await ticks(3)
 	finger(0, center(start), false); await ticks(3)
 	check("« Chrono » lance le décompte", main.state == 1)
@@ -113,5 +121,18 @@ func _go() -> void:
 	await shot("camera-derriere")
 	main._sliders.suivre.button_pressed = false
 	main._sliders.son.button_pressed = true
+	main.start_race(false); main.count = 0.01
+	await ticks(40)
+	check("rond des surprises présent en course", main.pads.has_items and main.surprises.boxes.size() == 9)
+	main.car.item = "popcorn"; main.pads.item = "popcorn"
+	var where: Vector2 = root.get_final_transform() * main.pads.item_center()
+	finger(1, at(.9, .7), true); await ticks(3)
+	finger(2, where, true); await ticks(3)
+	check("un doigt lance la surprise, l'autre garde DRIFT", main.car.popcorn > 2.0 and main.car.item == "" and main.pads.drift())
+	finger(2, where, false); finger(1, at(.9, .7), false); await ticks(2)
+	main.car.shield = 0.0; main.car.slip_up()
+	check("peau de banane : tête-à-queue", main.car.spin > 1.0)
+	main.car.spin = 0.0; main.car.shield = 5.0; main.car.slip_up()
+	check("la bulle de mousse protège une fois", main.car.spin == 0.0 and main.car.shield == 0.0)
 	print("RESULTAT : " + ("OK" if ok else "ECHEC"))
 	quit(0 if ok else 1)

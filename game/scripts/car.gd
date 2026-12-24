@@ -6,6 +6,8 @@ extends Node3D
 signal boosted(level: int)
 signal bumped(strength: float)
 signal level_up(level: int)
+signal landed(strength: float)
+signal spun
 
 const RADIUS := 1.2                          # pour les contacts entre voitures
 const SIZE := 1.25                            # échelle visuelle
@@ -32,7 +34,16 @@ var finish_time := -1.0
 var remote := false         # conduite par un autre téléphone
 var label := ""
 
-const STATE_SIZE := 11
+const SPIN := 1.1             # durée d'un tête-à-queue sur une peau de banane
+const STATE_SIZE := 14
+var alt := 0.0              # hauteur au-dessus de la piste
+var vz := 0.0
+var spin := 0.0
+var shield := 0.0           # bulle de mousse
+var popcorn := 0.0
+var sauce := 0.0            # robot aveuglé par le ketchup
+var item := ""
+var item_age := 0.0
 var _net_pos := Vector2.INF
 var pos := Vector2.ZERO
 var heading := 0.0
@@ -58,6 +69,8 @@ var _skid: MultiMesh
 var _skid_i := 0
 var _skid_last := Vector2.INF
 var _spin := 0.0
+var _bubble: MeshInstance3D
+var _corn: CPUParticles3D
 
 static func dir(a: float) -> Vector2:
 	return Vector2(sin(a), cos(a))
@@ -75,10 +88,69 @@ func place(i: int, lat := 0.0) -> void:
 	steer = 0.0
 	boost = 0.0
 	wrong_time = 0.0
+	alt = 0.0
+	vz = 0.0
+	spin = 0.0
 	_net_pos = Vector2.INF
 	_end_drift()
 	_apply(0.0)
 	reset_physics_interpolation()
+
+## Nouvelle course : plus d'objet ni d'effet en cours.
+func clear_items() -> void:
+	item = ""
+	item_age = 0.0
+	shield = 0.0
+	popcorn = 0.0
+	sauce = 0.0
+
+## Peau de banane ! La bulle de mousse protège une fois.
+func slip_up() -> void:
+	if shield > 0.0:
+		shield = 0.0
+		return
+	if spin > 0.0:
+		return
+	spin = SPIN
+	boost = 0.0
+	popcorn = 0.0
+	speed *= 0.6
+	_end_drift()
+	spun.emit()
+
+## Choc contre un objet rond posé sur la piste.
+func bonk(c: Vector2, r: float) -> void:
+	var d := pos - c
+	if d.length() >= r or alt > 1.0:
+		return
+	pos = c + (d.normalized() if d.length() > 0.01 else dir(heading) * -1.0) * r
+	# on glisse sur le côté de l'obstacle au lieu d'y rester collé
+	var n := (pos - c).normalized()
+	var v := dir(vel_angle) * speed
+	if v.dot(n) < 0.0:
+		var hit := -v.dot(n)
+		var side := n.orthogonal() * (1.0 if v.dot(n.orthogonal()) >= 0.0 else -1.0)
+		vel_angle = atan2(side.x, side.y)
+		heading = vel_angle
+		if hit > 3.0:
+			bumped.emit(hit)
+			_end_drift()
+			speed *= 0.9 if shield > 0.0 else 0.6
+
+func _fly(dt: float) -> void:
+	var g := track.ground(pos)
+	if alt > g + 0.001:
+		vz -= 24.0 * dt
+		alt += vz * dt
+		if alt <= g:
+			if vz < -4.0:
+				landed.emit(-vz)
+				boost = maxf(boost, 0.6)     # bien reçu : petit turbo
+			alt = g
+			vz = 0.0
+	else:
+		vz = clampf((g - alt) / dt, 0.0, 5.0) if dt > 0.0 else 0.0
+		alt = g
 
 func _end_drift() -> void:
 	drifting = false
@@ -89,7 +161,15 @@ func _end_drift() -> void:
 func step(dt: float, steer_in: float, drift_in: bool) -> void:
 	steer = move_toward(steer, clampf(steer_in, -1, 1), dt * 9.0)
 	var off := absf(lateral) > Track.HALF + 0.6
-	var flour := track.in_flour(pos)
+	var ground: Array = track.surface(pos) if alt < 0.3 else [1.0, 1.0]
+	var air := alt > 0.3 and vz != 0.0 and track.ground(pos) == 0.0
+	shield = maxf(shield - dt, 0.0)
+	popcorn = maxf(popcorn - dt, 0.0)
+	sauce = maxf(sauce - dt, 0.0)
+	if spin > 0.0 or air:
+		spin = maxf(spin - dt, 0.0)
+		steer_in = 0.0
+		drift_in = drift_in and air and drifting
 
 	if drift_in and not drifting and absf(steer) > 0.2 and speed > 7.0:
 		drifting = true
@@ -128,6 +208,12 @@ func step(dt: float, steer_in: float, drift_in: bool) -> void:
 		target *= 1.38
 	elif off:
 		target *= dirt
+	else:
+		target *= ground[1]
+	if spin > 0.0:
+		target = 6.0
+	elif sauce > 0.0:
+		target *= 0.72
 	if drifting:
 		target *= 0.94
 	var rate := 12.0
@@ -138,8 +224,9 @@ func step(dt: float, steer_in: float, drift_in: bool) -> void:
 	speed = move_toward(speed, target, rate * dt)
 
 	var grip := (2.6 if drifting else 8.5) / slide
-	if flour:
-		grip *= 0.55
+	grip *= ground[0] * track.info.grip
+	if air:
+		grip = 0.0
 	vel_angle += slip() * (1.0 - exp(-grip * dt))
 	# jamais de tête-à-queue : la glisse est bornée
 	heading = vel_angle + clampf(slip(), -MAX_SLIP, MAX_SLIP)
@@ -148,12 +235,15 @@ func step(dt: float, steer_in: float, drift_in: bool) -> void:
 	var was := idx
 	idx = track.nearest(pos, idx)
 	progress += wrapi(idx - was, -track.size() / 2, track.size() / 2)
+	if alt < 1.5:
+		pos += track.ramp_side(pos, alt)
 	_walls(dt)
+	_fly(dt)
 	_apply(dt)
 
 func pack() -> PackedFloat32Array:
 	return PackedFloat32Array([pos.x, pos.y, heading, vel_angle, speed, steer, 1.0 if drifting else 0.0,
-		level, boost, progress, finish_time])
+		level, boost, progress, finish_time, alt, spin, (1 if shield > 0.0 else 0) + (2 if popcorn > 0.0 else 0)])
 
 func receive(s: PackedFloat32Array) -> void:
 	if not remote:
@@ -171,6 +261,10 @@ func receive(s: PackedFloat32Array) -> void:
 	boost = s[8]
 	progress = s[9]
 	finish_time = s[10]
+	alt = clampf(s[11], 0, 8)
+	spin = clampf(s[12], 0, SPIN)
+	shield = 0.4 if int(s[13]) & 1 else 0.0
+	popcorn = 0.4 if int(s[13]) & 2 else 0.0
 
 ## Voiture d'un autre téléphone : on prolonge sa trajectoire entre deux messages
 ## et on rattrape l'écart en douceur.
@@ -181,6 +275,7 @@ func net_step(dt: float) -> void:
 		pos += v
 		pos = pos.lerp(_net_pos, 1.0 - exp(-12.0 * dt))
 	boost = maxf(boost - dt, 0.0)
+	spin = maxf(spin - dt, 0.0)
 	idx = track.nearest(pos, idx, 60)
 	lateral = (pos - track.pts[idx]).dot(track.normal(idx))
 	_apply(dt)
@@ -218,10 +313,11 @@ func _walls(dt: float) -> void:
 static func collide(a: Car, b: Car) -> void:
 	var d := b.pos - a.pos
 	var l := d.length()
-	if l >= RADIUS * 2.0 or l < 0.001:
+	if l >= RADIUS * 2.0 or l < 0.001 or absf(a.alt - b.alt) > 0.8:
 		return
 	var n := d / l
-	var push := (RADIUS * 2.0 - l) * 0.5
+	# plafonné : une voiture qui retombe sur une autre l'écarte sans à-coup
+	var push := minf((RADIUS * 2.0 - l) * 0.5, 0.2)
 	if not a.remote:
 		a.pos -= n * push
 	if not b.remote:
@@ -250,10 +346,15 @@ func _set_velocity(v: Vector2) -> void:
 # ---------------------------------------------------------------- visuel
 
 func _apply(dt: float) -> void:
-	position = Vector3(pos.x, 0.08, pos.y)
-	basis = Basis(Vector3.UP, heading).scaled(Vector3.ONE * SIZE)
+	position = Vector3(pos.x, 0.08 + alt, pos.y)
+	var turn := (1.0 - spin / SPIN) * TAU * 2.0 if spin > 0.0 else 0.0
+	var nose := clampf(-vz * 0.045, -0.3, 0.3) if alt > 0.02 else 0.0
+	basis = (Basis(Vector3.UP, heading + turn) * Basis(Vector3.RIGHT, nose)).scaled(Vector3.ONE * SIZE)
 	if _body == null:
 		return
+	if _bubble:
+		_bubble.visible = shield > 0.0
+		_corn.emitting = popcorn > 0.0
 	var lean := clampf(slip() * 0.22, -0.16, 0.16)
 	_body.rotation.z = lerpf(_body.rotation.z, lean, 1.0 - exp(-10.0 * dt))
 	_body.rotation.x = lerpf(_body.rotation.x, -0.07 if boost > 0.0 else 0.0, 1.0 - exp(-8.0 * dt))
@@ -263,7 +364,7 @@ func _apply(dt: float) -> void:
 		var a := (slip() * -0.9 if drifting else -steer * 0.45) if i < 2 else 0.0
 		_wheels[i].rotation = Vector3(0, clampf(a, -0.7, 0.7), 0)
 		_wheels[i].get_child(0).rotation.x = _spin / float(_wheels[i].get_meta("r"))
-	var smoking := drifting or (absf(slip()) > 0.33 and speed > 8.0)
+	var smoking := alt < 0.1 and (drifting or spin > 0.0 or (absf(slip()) > 0.33 and speed > 8.0))
 	for p in _smoke:
 		p.emitting = smoking
 		# à peine teintée : la fumée reste de la fumée
@@ -298,6 +399,7 @@ func _ready() -> void:
 	_build()
 	_effects()
 	_make_skid()
+	_toys()
 	_tag = Label3D.new()
 	_tag.billboard = BaseMaterial3D.BILLBOARD_ENABLED
 	_tag.no_depth_test = true
@@ -307,6 +409,48 @@ func _ready() -> void:
 	_tag.position.y = 2.6
 	add_child(_tag)
 	_apply(0.0)
+
+## Bulle de mousse et popcorn, montrés seulement quand ils servent.
+func _toys() -> void:
+	_bubble = MeshInstance3D.new()
+	var b := SphereMesh.new()
+	b.radius = 1.75
+	b.height = 3.1
+	_bubble.mesh = b
+	_bubble.position.y = 0.7
+	_bubble.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_bubble.material_override = Scenery.shader("""
+render_mode unshaded, blend_mix, depth_draw_never;
+void fragment(){
+	float f = pow(1.0 - abs(dot(NORMAL, VIEW)), 2.0);
+	vec3 c = 0.75 + 0.25 * cos(vec3(0.0, 2.1, 4.2) + UV.y * 9.0 + UV.x * 12.0 + TIME * 1.5);
+	ALBEDO = mix(c, vec3(1.0), 0.45);
+	ALPHA = 0.1 + 0.75 * f;
+}
+""")
+	_bubble.visible = false
+	add_child(_bubble)
+	_corn = CPUParticles3D.new()
+	var m := SphereMesh.new()
+	m.radius = 0.16
+	m.height = 0.26
+	m.radial_segments = 6
+	m.rings = 3
+	m.material = Models.mat(Color("fff0b8"), 0.8)
+	_corn.mesh = m
+	_corn.amount = 26
+	_corn.lifetime = 0.8
+	_corn.local_coords = false
+	_corn.direction = Vector3(0, 1, -0.8)
+	_corn.spread = 38
+	_corn.initial_velocity_min = 4
+	_corn.initial_velocity_max = 8
+	_corn.gravity = Vector3(0, -16, 0)
+	_corn.scale_amount_min = 0.7
+	_corn.scale_amount_max = 1.5
+	_corn.position = Vector3(0, 0.6, -1.3)
+	_corn.emitting = false
+	add_child(_corn)
 
 func set_label(t: String, shown: bool) -> void:
 	label = t
@@ -468,3 +612,7 @@ func _make_skid() -> void:
 	n.material_override = m
 	n.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(n)
+
+func wipe_skids() -> void:
+	for i in _skid.instance_count:
+		_skid.set_instance_transform(i, Transform3D(Basis.from_scale(Vector3.ZERO), Vector3(0, -50, 0)))
