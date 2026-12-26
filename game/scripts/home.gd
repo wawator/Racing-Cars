@@ -25,22 +25,23 @@ func _ready() -> void:
 
 	_logo = _pic(self, load(Deco.DIR + "logo.png"))
 	_logo.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-	_logo.position = Vector2(100, 14)
-	_logo.size = Vector2(400, 318)
+	_logo.position = Vector2(115, 8)
+	_logo.size = Vector2(380, 302)
 	_logo.pivot_offset = _logo.size / 2
 
 	var v := VBoxContainer.new()
-	v.add_theme_constant_override("separation", 12)
+	v.add_theme_constant_override("separation", 10)
 	add_child(v)
-	v.position = Vector2(70, 346)
+	v.position = Vector2(70, 318)
 	v.size.x = 470
-	v.add_child(_btn("JOUER", "f57c1f", "course", 52, 112, main.start_race.bind(false)))
+	v.add_child(_btn("JOUER", "f57c1f", "course", 48, 96, main.start_race.bind(false)))
+	v.add_child(_btn("Championnat", "ffd35a", "coupe", 36, 80, main.open_cup))
 	var a := _row(v)
-	a.add_child(_btn("Garage", "8a4fd0", "garage", 32, 88, main.open_garage))
-	a.add_child(_btn("Wi-Fi", "2f9e5b", "wifi", 32, 88, func(): main._open_lobby()))
+	a.add_child(_btn("Garage", "8a4fd0", "garage", 30, 76, main.open_garage))
+	a.add_child(_btn("Wi-Fi", "2f9e5b", "wifi", 30, 76, func(): main._open_lobby()))
 	var b := _row(v)
-	b.add_child(_btn("Chrono", "2f7fb8", "chrono", 32, 88, main.start_race.bind(true)))
-	b.add_child(_btn("Réglages", "4d4d61", "reglages", 32, 88, func(): main._set_state(main.SETTINGS)))
+	b.add_child(_btn("Chrono", "2f7fb8", "chrono", 30, 76, main.start_race.bind(true)))
+	b.add_child(_btn("Réglages", "4d4d61", "reglages", 30, 76, func(): main._set_state(main.SETTINGS)))
 
 	var r := VBoxContainer.new()
 	r.alignment = BoxContainer.ALIGNMENT_END
@@ -58,7 +59,7 @@ func _ready() -> void:
 		refresh())
 	_map.custom_minimum_size.x = 340
 	r.add_child(_map)
-	_level = _btn("", "ffd35a", "coupe", 28, 76, func():
+	_level = _btn("", "2f7fb8", "volant", 28, 76, func():
 		main.cfg.niveau = (int(main.cfg.niveau) + 1) % 3
 		main._apply_cfg())
 	_level.custom_minimum_size.x = 340

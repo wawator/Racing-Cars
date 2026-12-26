@@ -1,7 +1,7 @@
 extends Node3D
 ## Course en 3 tours (robots ou amis en Wi-Fi), contre-la-montre, menu de réglages.
 
-enum { MENU, COUNT, RACE, PAUSE, FINISH, LOBBY, GARAGE, SETTINGS, PODIUM }
+enum { MENU, COUNT, RACE, PAUSE, FINISH, LOBBY, GARAGE, SETTINGS, PODIUM, CUP }
 const LAPS := 3
 const LEVELS := ["FACILE", "NORMAL", "DIFFICILE"]
 const PACE := [0.86, 0.94, 0.965]      # vitesse des adversaires / vitesse du joueur
@@ -16,6 +16,9 @@ var bests := {}
 var surprises: Surprises
 var coins: Coins
 var podium: Podium
+var cup := Cup.new()              # championnat
+var _finale := false              # podium du championnat, et non d'une course
+var _cup_ui: CupUi
 var purse := 0                    # pièces en poche
 var owned := {}                   # articles débloqués, voir shop.gd
 var _paid := true                 # bonus d'arrivée déjà donné
@@ -238,12 +241,16 @@ func next_map() -> void:
 
 ## Grille de départ : le joueur part dernier, à lui de remonter.
 func _grid(front := false) -> void:
-	_use_map(cfg.carte)
+	_use_map(cup.map() if cup.on else cfg.carte)
 	var order: Array[Car] = [car]
 	if front:
 		order = [car, cars[1], cars[2], cars[3]]   # à l'accueil, le joueur est en vedette
 	elif not solo:
 		order = [cars[1], cars[2], cars[3], car]
+		if cup.on and cup.step > 0:
+			# au championnat, le mieux classé part derrière
+			order.assign(cup.order().map(func(i): return cars[i]))
+			order.reverse()
 	# trois adversaires différents à chaque course
 	var rivals := Models.KINDS.duplicate()
 	rivals.erase(chosen)
@@ -251,7 +258,7 @@ func _grid(front := false) -> void:
 		rivals.shuffle()
 	for i in 4:
 		cars[i].remote = false
-		cars[i].set_look(garage[chosen] if i == 0 else Models.clean({"kind": rivals[i - 1]}) if front else Models.robot(rivals[i - 1]))
+		cars[i].set_look(garage[chosen] if i == 0 else cup.looks[i - 1] if cup.on else Models.clean({"kind": rivals[i - 1]}) if front else Models.robot(rivals[i - 1]))
 		cars[i].set_label("toi" if i == 0 else Models.NAMES[cars[i].kind], false)
 	_fun = cfg.surprises and not front
 	_apply_cfg()
@@ -262,6 +269,7 @@ func _line_up(order: Array[Car]) -> void:
 	field = order
 	for c in cars:
 		c.visible = c in order
+	_finale = false
 	for slot in order.size():
 		var c := order[slot]
 		c.place(track.size() - 8 - slot * 6, 0.0 if order.size() == 1 else (2.0 if slot % 2 == 0 else -2.0))
@@ -288,13 +296,54 @@ func honk_race() -> void:
 
 var _loot: HBoxContainer             # pièces de la course, en haut à gauche
 var _racing_next := false         # vrai : on prépare une vraie course, avec des pièces
-func start_race(alone := false) -> void:
+func start_race(alone := false, league := false) -> void:
 	net.leave()
+	cup.on = league
 	solo = alone
 	_racing_next = not alone
 	_grid()
 	_racing_next = false
 	_countdown()
+
+# ---------------------------------------------------------------- championnat
+
+func open_cup() -> void:
+	if cup.live and cup.done():
+		_cup_final()
+		return
+	net.leave()
+	solo = false
+	cup.on = cup.live
+	_grid(true)
+	# on présente déjà le décor de la prochaine course
+	if not cup.live:
+		_use_map(Cup.maps()[0])
+		_line_up(field)
+	_set_state(CUP)
+	_cup_ui.refresh()
+
+func cup_race() -> void:
+	if not cup.live:
+		cup.begin(cfg.niveau, chosen)
+	start_race(false, true)
+
+## Après la quatrième course : podium du classement général.
+func _cup_final() -> void:
+	podium.close()
+	cup.on = true
+	_grid(true)
+	var l: Array[Car] = []
+	l.assign(cup.order().map(func(i): return cars[i]))
+	rank = cup.rank()
+	_finale = true
+	cup.live = false
+	podium.open(l, cup.level)
+	_set_state(PODIUM)
+	_fill_results()
+	_cheer()
+
+func level() -> int:
+	return cup.level if cup.on else int(cfg.niveau)
 
 func _countdown() -> void:
 	pads.release_all()
@@ -307,6 +356,7 @@ func _countdown() -> void:
 ## Même course sur tous les téléphones : l'hôte envoie la grille et la vitesse.
 func _net_race(roster: Array, speed: float, _n: int, map: String, fun: bool) -> void:
 	solo = false
+	cup.on = false
 	_fun = fun
 	_use_map(map)
 	var me := multiplayer.get_unique_id()
@@ -344,6 +394,7 @@ func _net_send() -> void:
 func _open_lobby(clear := true) -> void:
 	if clear:
 		_lobby_note.text = "Tous les téléphones doivent être sur le même Wi-Fi."
+	cup.on = false
 	net.my_look = garage[chosen]
 	net.search(not net.active)
 	if state != MENU:
@@ -409,12 +460,17 @@ func _set_state(s: int) -> void:
 	_restart.visible = s == PAUSE and not net.active
 	# contre les robots, on file au podium ; à plusieurs, on attend les amis devant le classement
 	_results.visible = s == PODIUM or s == FINISH and net.active
-	_purse.visible = s in [MENU, GARAGE, PODIUM]
-	_purse.position.x = 60 if s != MENU else get_viewport().get_visible_rect().size.x - 250
+	_cup_ui.visible = s == CUP
+	_purse.visible = s in [MENU, GARAGE, PODIUM, CUP]
+	_purse.position.x = 60 if not s in [MENU, CUP] else get_viewport().get_visible_rect().size.x - 250
 	_lobby.visible = s == LOBBY
 	_garage.visible = s == GARAGE
 	_again.visible = not net.active or net.hosting
 	_again.text = "Rejouer" if not net.active else "Relancer pour tout le monde"
+	if cup.on:
+		_again.text = "Nouveau championnat" if _finale else "Voir le podium final" if cup.done() else "Continuer"
+	_level.disabled = cup.on
+	_level.text = "Adversaires  :  " + LEVELS[level()]
 	_wait.visible = net.active and not net.hosting
 	net.racing = net.active and (hud or s == PAUSE)
 	_resume.visible = s == PAUSE
@@ -488,7 +544,7 @@ func _race(dt: float) -> void:
 			if i > 0:
 				var gap := (lead - c.progress) * Track.STEP
 				var spread: float = [0.0, 0.015, 0.0, -0.015][i]
-				c.top_speed = base_speed * (PACE[cfg.niveau] + spread + clampf(gap / 45.0, -1, 1) * 0.05)
+				c.top_speed = base_speed * (PACE[level()] + spread + clampf(gap / 45.0, -1, 1) * 0.05)
 			ais[i].think(race_time, field)
 			c.step(dt, ais[i].steer, ais[i].drift)
 		for m in movers:
@@ -554,9 +610,7 @@ func _finish_line() -> void:
 		return
 	if not net.active and _over > 6.0:
 		# trop loin derrière : on estime son temps au lieu de faire attendre
-		for c in standings():
-			if c.finish_time < 0.0:
-				c.finish_time = race_time + maxf(LAPS * track.size() - c.progress, 1.0) * Track.STEP / (c.top_speed * 0.9)
+		_estimate()
 	for c in field:
 		if c.finish_time < 0.0:
 			return
@@ -565,6 +619,15 @@ func _finish_line() -> void:
 	podium.open(standings())
 	_set_state(PODIUM)
 	_fill_results()
+	_cheer()
+
+## Temps probable des voitures encore en piste.
+func _estimate() -> void:
+	for c in standings():
+		if c.finish_time < 0.0:
+			c.finish_time = race_time + maxf(LAPS * track.size() - c.progress, 1.0) * Track.STEP / (c.top_speed * 0.9)
+
+func _cheer() -> void:
 	sfx.shot("win" if rank == 1 else "end")
 	sfx.shot("crowd")
 	if rank == 1:
@@ -582,16 +645,36 @@ func _reward() -> void:
 		return
 	_paid = true
 	_won = coins.won
-	_bonus = Shop.bonus(rank, cfg.niveau)
+	_bonus = Shop.bonus(rank, level())
 	purse += _bonus
+	if cup.on:
+		cup.record(standings().map(func(c): return cars.find(c)))
+		if cup.done():
+			purse += cup.prize()
 	_save()
 
 static func place_name(r: int) -> String:
 	return "1er" if r == 1 else "%de" % r
 
+func _fill_final() -> void:
+	_title.text = "CHAMPION !" if rank == 1 else "%s du championnat" % place_name(rank)
+	var l := cup.order()
+	for i in 4:
+		var c: Car = cars[l[i]]
+		_rows[i].get_parent().visible = true
+		_rows[i].text = "%s%s    %d points" % [Models.NAMES[c.kind], "  (toi)" if c == car else "", cup.points[l[i]]]
+		_rows[i].add_theme_color_override("font_color", Color("ffb066") if c == car else Color.WHITE)
+	_gain.get_parent().visible = true
+	_gain.text = "+%d de prime" % cup.prize()
+
 func _fill_results() -> void:
+	if _finale:
+		_fill_final()
+		return
 	var l := standings()
 	_title.text = "VICTOIRE !" if rank == 1 else ("%s, on remet ça ?" if rank == l.size() else "%s, bien joué !") % place_name(rank)
+	if cup.on and state == PODIUM:
+		_title.text = "Course %d sur 4  :  %s" % [cup.step, place_name(rank)]
 	for i in 4:
 		_rows[i].get_parent().visible = i < l.size()
 		if i >= l.size():
@@ -599,6 +682,8 @@ func _fill_results() -> void:
 		var c := l[i]
 		_rows[i].text = "%s%s    %s" % [Models.NAMES[c.kind] if c == car else c.label, "  (toi)" if c == car else "",
 			fmt(c.finish_time) if c.finish_time >= 0.0 else "en course…"]
+		if cup.on and state == PODIUM:
+			_rows[i].text += "    +%d" % Cup.POINTS[i]
 		_rows[i].add_theme_color_override("font_color", Color("ffb066") if c == car else Color.WHITE)
 	_gain.get_parent().visible = state == PODIUM
 	_gain.text = "+%d ramassées   +%d d'arrivée" % [_won, _bonus]
@@ -616,8 +701,11 @@ func _flash(t: String, sec: float) -> void:
 
 func _to_menu() -> void:
 	if state == FINISH:
+		if not net.active: _estimate()
+		rank = 1 + standings().find(car)
 		_reward()
 	net.leave()
+	cup.on = false
 	solo = false
 	_grid(true)
 	_set_state(MENU)
@@ -692,7 +780,7 @@ func _garage_view(dt: float) -> void:
 
 func _process(dt: float) -> void:
 	(_purse.get_child(1) as Label).text = str(purse)
-	if state == MENU or state == SETTINGS:
+	if state in [MENU, SETTINGS, CUP]:
 		_home_view(dt)
 		return
 	if state == GARAGE:
@@ -843,6 +931,7 @@ func _ui() -> void:
 	_gain.add_theme_font_size_override("font_size", 27)
 	_again = _button("Rejouer", Color("f57c1f"), func():
 		if net.active: net.start(cfg.vitesse, cfg.carte, cfg.surprises)
+		elif cup.on: open_cup()
 		else: start_race(false))
 	rv.add_child(_again)
 	_wait = _label(26, rv)
@@ -906,6 +995,10 @@ func _ui() -> void:
 	_garage.main = self
 	ui.add_child(_garage)
 
+	_cup_ui = CupUi.new()
+	_cup_ui.main = self
+	ui.add_child(_cup_ui)
+
 	_home = Home.new()
 	_home.main = self
 	ui.add_child(_home)
@@ -938,7 +1031,7 @@ func _ui() -> void:
 	_check(left, "surprises", "Boîtes surprises")
 	_resume = _button("Reprendre", Color("2f9e5b"), func(): _set_state(RACE if count <= 0.0 else COUNT))
 	left.add_child(_resume)
-	_restart = _button("Recommencer", Color("f57c1f"), func(): start_race(solo))
+	_restart = _button("Recommencer", Color("f57c1f"), func(): start_race(solo, cup.on))
 	left.add_child(_restart)
 	_leave = _button("Accueil", Color("4d4d61"), _to_menu)
 	left.add_child(_leave)
@@ -1047,7 +1140,7 @@ func _apply_cfg() -> void:
 	for i in range(1, cars.size()):
 		cars[i].turn_rate = 2.0
 		cars[i].slide = 1.4
-	_level.text = "Adversaires  :  " + LEVELS[cfg.niveau]
+	_level.text = "Adversaires  :  " + LEVELS[level()]
 	_home.refresh()
 	AudioServer.set_bus_mute(0, not cfg.son)
 	_sing()
@@ -1064,6 +1157,7 @@ func _load() -> void:
 		for k in Models.KINDS:
 			garage[k] = Models.clean(f.get_value("garage", k, garage[k]))
 			garage[k].kind = k
+		cup.unpack(f.get_value("jeu", "championnat", {}))
 		purse = maxi(int(f.get_value("jeu", "pieces", 0)), 0)
 		for a in f.get_value("garage", "debloque", []):
 			owned[str(a)] = true
@@ -1081,6 +1175,7 @@ func _save() -> void:
 	f.set_value("garage", "choix", chosen)
 	f.set_value("garage", "debloque", owned.keys())
 	f.set_value("jeu", "pieces", purse)
+	f.set_value("jeu", "championnat", cup.pack())
 	for k in garage:
 		f.set_value("garage", k, garage[k])
 	for k in cfg:
@@ -1091,7 +1186,7 @@ func _save() -> void:
 func back(quit: bool) -> void:
 	if state == RACE or state == COUNT:
 		_set_state(PAUSE)
-	elif state in [FINISH, PODIUM, LOBBY, GARAGE, SETTINGS]:
+	elif state in [FINISH, PODIUM, LOBBY, GARAGE, SETTINGS, CUP]:
 		_to_menu()
 	elif quit:
 		get_tree().quit()

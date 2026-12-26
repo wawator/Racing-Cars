@@ -148,5 +148,17 @@ func _go() -> void:
 	check("peau de banane : tête-à-queue", main.car.spin > 1.0)
 	main.car.spin = 0.0; main.car.shield = 5.0; main.car.slip_up()
 	check("la bulle de mousse protège une fois", main.car.spin == 0.0 and main.car.shield == 0.0)
+	main.cup.live = false
+	main._to_menu(); await ticks(6)
+	var cupb: Button
+	for b in main._home.find_children("*", "Button", true, false):
+		if b.text == "Championnat": cupb = b
+	finger(0, center(cupb), true); await ticks(3)
+	finger(0, center(cupb), false); await ticks(6)
+	check("bouton Championnat", main.state == main.CUP)
+	finger(0, center(main._cup_ui._go), true); await ticks(3)
+	finger(0, center(main._cup_ui._go), false); await ticks(6)
+	check("le championnat démarre au doigt", main.state == main.COUNT and main.cup.on)
+	main._to_menu(); main.cup.live = false; main._save()
 	print("RESULTAT : " + ("OK" if ok else "ECHEC"))
 	quit(0 if ok else 1)

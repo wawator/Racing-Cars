@@ -10,6 +10,7 @@ var ride := "citadine"
 var level := 1
 var shots := ""
 var card := "cuisine"
+var league := -1       # numéro de la course du championnat
 var items := true
 var jumps := 0
 var spins := 0
@@ -41,6 +42,9 @@ func _initialize() -> void:
 		if a == "--solo": solo = true
 		if a == "--sans": items = false
 		if a.begins_with("--carte="): card = a.substr(8)
+		if a.begins_with("--championnat="):
+			league = int(a.substr(14))
+			card = Cup.maps()[league]
 		if a.begins_with("--voiture="): ride = a.substr(10)
 	seed(7)
 	_geometry()
@@ -92,7 +96,11 @@ func _go() -> void:
 		c.landed.connect(func(_v): jumps += 1)
 		c.spun.connect(func(): spins += 1)
 	start_purse = main.purse
-	main.start_race(solo)
+	if league >= 0:
+		main.cup.begin(level, ride)
+		main.cup.step = league
+		main.cup.points = [league, 0, 0, 0]
+	main.start_race(solo, league >= 0)
 	if main.track.map != card: fail("mauvaise carte")
 	if main.surprises.on == solo and items: fail("surprises au mauvais moment")
 	physics_frame.connect(_tick)
@@ -146,8 +154,11 @@ func _tick() -> void:
 func _party() -> void:
 	var p: Podium = main.podium
 	if not p.on or main.track.visible or p._list[main.rank - 1] != main.car: fail("podium")
-	if main.purse != start_purse + main.coins.won + Shop.bonus(main.rank, level): fail("compte des pièces")
+	if main.purse != start_purse + main.coins.won + Shop.bonus(main.rank, level) + (main.cup.prize() if league == 3 else 0): fail("compte des pièces")
 	print("   pièces : %d ramassées sur %d par tour, bonus %d" % [main.coins.won, main.coins.spots.size(), Shop.bonus(main.rank, level)])
+	if league >= 0:
+		print("   championnat : points ", main.cup.points, ", place ", main.cup.rank())
+		if main.cup.step != league + 1 or main.cup.points[0] != league + Cup.POINTS[main.rank - 1]: fail("points du championnat")
 	var got: int = main.purse
 	var order: Array = main.standings()
 	main._to_menu()
