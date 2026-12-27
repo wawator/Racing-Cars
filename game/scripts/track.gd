@@ -291,20 +291,16 @@ func _noodles() -> void:
 	var ecol: Array[Color] = []
 	var brush: Array[Transform3D] = []
 	var bcol: Array[Color] = []
-	var swab: Array[Transform3D] = []
-	var scol: Array[Color] = []
+	var ducks: Array[Transform3D] = []
 	_parts(27, func(s: float, i: int, stop: int, part: int):
 		if part % 4 == 3:
 			for k in range(i + 5, stop - 2, 9):
-				brush.append(_edge(k, s, 0.42).rotated_local(Vector3.UP, 0.05 if k % 2 else -0.05))
+				brush.append(_edge(k, s, 0.0).rotated_local(Vector3.UP, 0.05 if k % 2 else -0.05).scaled_local(Vector3.ONE * 4.5))
 				bcol.append(foam[(k / 9) % 4])
 		elif part % 8 == 5:
-			for k in range(i + 2, stop, 4):
-				swab.append(_edge(k, s, 0.9))
-				scol.append(foam[(k / 4) % 3])
-				if k + 4 < stop:
-					swab.append(_edge(k + 2, s, 1.25).rotated_local(Vector3.RIGHT, PI / 2))
-					scol.append(foam[(k / 4) % 3])
+			# des petits canards à la queue leu leu
+			for k in range(i + 2, stop - 1, 5):
+				ducks.append(_edge(k, s, 0.0).scaled_local(Vector3.ONE * 2.3))
 		else:
 			var c: Color = foam[(part * 5 + (0 if s < 0 else 2)) % 4]
 			_tube(tube, s, i, stop, 0.55, 0.55, c)
@@ -313,7 +309,7 @@ func _noodles() -> void:
 				ecol.append(c))
 	var mi := MeshInstance3D.new()
 	mi.mesh = tube.commit()
-	var fm := Models.mat(Color.WHITE, 0.95)
+	var fm := Scenery.skin("mousse", 0.95, Vector3(0.3, 1, 1), Color(1.12, 1.12, 1.12))
 	fm.vertex_color_use_as_albedo = true
 	fm.vertex_color_is_srgb = true
 	mi.material_override = fm
@@ -322,30 +318,8 @@ func _noodles() -> void:
 	var hole: Array[Transform3D] = []
 	hole.assign(ends)
 	_multi(Scenery.lathe([Vector2(0, -0.03), Vector2(0.2, -0.03), Vector2(0.2, 0.03), Vector2(0, 0.03)], 10), hole, [], Models.mat(Color("4a4a55"), 1.0))
-	var parts := Track.toothbrush()
-	_multi(parts[0], brush, bcol, null)
-	_multi(parts[1], brush, [], Models.mat(Color("f7f9fb"), 0.8))
-	_multi(Scenery.lathe([Vector2(0.075, -0.8), Vector2(0.075, 0.8)], 7), swab, scol, null)
-	_multi(Scenery.lathe([Vector2(0, -1.12), Vector2(0.12, -1.06), Vector2(0.17, -0.9), Vector2(0.09, -0.68), Vector2(0.0, -0.66), Vector2(0.0, 0.66), Vector2(0.09, 0.68), Vector2(0.17, 0.9), Vector2(0.12, 1.06), Vector2(0, 1.12)], 9), swab, [], Models.mat(Color("fbfbf8"), 1.0))
-
-## Brosse à dents le long de Z, longueur 4,4 : [manche, poils].
-static var _brush: Array = []
-static func toothbrush() -> Array:
-	if _brush.is_empty():
-		var st := SurfaceTool.new()
-		st.begin(Mesh.PRIMITIVE_TRIANGLES)
-		var along := Basis(Vector3.RIGHT, PI / 2)
-		st.append_from(Scenery.lathe([Vector2(0, -2.2), Vector2(0.2, -2.12), Vector2(0.3, -1.7), Vector2(0.24, -0.4), Vector2(0.14, 0.6), Vector2(0.13, 1.1), Vector2(0, 1.15)], 10), 0, Transform3D(along.scaled(Vector3(1.0, 0.75, 1.0)), Vector3.ZERO))
-		st.append_from(_block(Vector3(0.5, 0.2, 1.3)), 0, Transform3D(Basis.IDENTITY, Vector3(0, 0, 1.62)))
-		var hair := SurfaceTool.new()
-		hair.begin(Mesh.PRIMITIVE_TRIANGLES)
-		for k in 5:
-			for x: float in [-0.13, 0.13]:
-				var b := BoxMesh.new()
-				b.size = Vector3(0.2, 0.42, 0.17)
-				hair.append_from(b, 0, Transform3D(Basis.IDENTITY, Vector3(x, 0.3, 1.16 + k * 0.23)))
-		_brush = [st.commit(), hair.commit()]
-	return _brush
+	_spread("brosse", brush, bcol, Models.paintable("brosse", Color.WHITE, 1, Color("1c9ab8")))
+	_spread("caneton", ducks)
 
 const TOYS := [Color("e5372f"), Color("ffc21f"), Color("2f7fe0"), Color("43a94a"), Color("f58220")]
 
@@ -355,75 +329,33 @@ func _toy_fence() -> void:
 	var ccol: Array[Color] = []
 	var pens: Array[Transform3D] = []
 	var pcol: Array[Color] = []
-	var doms: Array[Transform3D] = []
+	var abc: Array[Transform3D] = []
 	_parts(30, func(s: float, i: int, stop: int, part: int):
 		if part % 4 == 1:
 			for k in range(i + 1, stop, 2):
 				if _clear(k, s):
-					pens.append(_edge(k, s, 0.0).rotated_local(Vector3.BACK, sin(k * 2.3) * 0.05).translated_local(Vector3(0, 0.12 * sin(k * 1.7), 0)))
+					pens.append(_edge(k, s, 0.0).rotated_local(Vector3.BACK, sin(k * 2.3) * 0.05).translated_local(Vector3(0, -0.1 + 0.12 * sin(k * 1.7), 0)).rotated_local(Vector3.UP, k * 1.9).scaled_local(Vector3(2.15, 2.6, 2.3)))
 					pcol.append((TOYS + [Color("8a4fd0"), Color("ff7fb0")])[k / 2 % 7])
 		elif part % 4 == 3:
 			for k in range(i + 1, stop, 4):
 				if _clear(k, s):
-					doms.append(_edge(k, s, 0.95))
+					abc.append(_edge(k, s, 0.0).rotated_local(Vector3.UP, PI / 2 * (k % 4) + 0.12 * sin(k * 1.3)).scaled_local(Vector3.ONE * 1.5))
 		else:
 			for k in range(i + 2, stop, 5):
 				if _clear(k, s):
-					cubes.append(_edge(k, s, 0.5))
+					cubes.append(_edge(k, s, 0.0).rotated_local(Vector3.UP, PI / 2).scaled_local(Vector3(2.35, 2.7, 3.0)))
 					ccol.append(TOYS[(k / 5 + part) % 5]))
-	_multi(_block(Vector3(0.95, 1.0, 2.25)), cubes, ccol, wood_paint())
-	_multi(Scenery.lathe([Vector2(0.42, -0.1), Vector2(0.42, 1.75)], 6), pens, pcol, null)
-	_multi(Scenery.lathe([Vector2(0.42, 1.75), Vector2(0.14, 2.3)], 6), pens, [], Models.mat(Color("e9c79a"), 0.9))
-	_multi(Scenery.lathe([Vector2(0.15, 2.28), Vector2(0, 2.55)], 6), pens, pcol, null)
-	var dots := Scenery.shader("""
-render_mode diffuse_lambert;
-varying vec3 v;
-varying vec3 k;
-varying flat float id;
-void vertex(){ v = VERTEX; k = NORMAL; id = float(INSTANCE_ID); }
-float dot_at(vec2 p, vec2 c){ return 1.0 - smoothstep(0.085, 0.105, length(p - c)); }
-float face(vec2 p, float n){
-	float d = 0.0;
-	if (mod(n, 2.0) > 0.5) d = max(d, dot_at(p, vec2(0.0)));
-	if (n > 1.5) d = max(d, max(dot_at(p, vec2(0.24, 0.24)), dot_at(p, vec2(-0.24, -0.24))));
-	if (n > 3.5) d = max(d, max(dot_at(p, vec2(-0.24, 0.24)), dot_at(p, vec2(0.24, -0.24))));
-	return d;
-}
-void fragment(){
-	float d = 0.0;
-	if (abs(k.z) > 0.5){
-		d = max(face(v.xy - vec2(0.0, 0.47), 1.0 + mod(id * 3.0, 5.0)), face(v.xy + vec2(0.0, 0.47), 1.0 + mod(id * 7.0 + 2.0, 5.0)));
-		d = max(d, (1.0 - smoothstep(0.015, 0.03, abs(v.y))) * step(abs(v.x), 0.38));
-	}
-	ALBEDO = mix(vec3(0.90, 0.88, 0.80), vec3(0.03), d);
-	ROUGHNESS = 0.25;
-}
-""")
-	_multi(_block(Vector3(1.0, 1.9, 0.34)), doms, [], dots)
+	_spread("cube", cubes, ccol, Models.paintable("cube", Color.WHITE, 1, Color("d8261f")))
+	var pm := Models.paintable("crayon", Color.WHITE, 1, Color("e0c020"))
+	pm.set_shader_parameter("low", 0.52)
+	_spread("crayon", pens, pcol, pm)
+	_spread("cubelettre", abc)
 
 static func _block(s: Vector3) -> BoxMesh:
 	var b := BoxMesh.new()
 	b.size = s
 	return b
 
-## Peinture sur bois : un peu de grain, bords adoucis par une teinte plus claire.
-static func wood_paint(c := Color.WHITE) -> ShaderMaterial:
-	return Scenery.shader("""
-render_mode diffuse_lambert;
-uniform sampler2D tex : source_color, filter_linear_mipmap, repeat_enable;
-uniform vec4 c : source_color;
-varying vec3 tint;
-void vertex(){ tint = pow(COLOR.rgb, vec3(2.2)); }
-void fragment(){
-	vec2 e = min(UV * vec2(3.0, 2.0) - floor(UV * vec2(3.0, 2.0)), 1.0 - fract(UV * vec2(3.0, 2.0)));
-	float rim = 1.0 - smoothstep(0.02, 0.07, min(e.x, e.y));
-	float g = dot(texture(tex, UV * 0.9).rgb, vec3(0.4));
-	ALBEDO = c.rgb * tint * (0.72 + 0.4 * g) + rim * 0.07;
-	ROUGHNESS = 0.45;
-}
-""", {"tex": Scenery.tex("hetre"), "c": c})
-
-## Chemin de terre : ornières au milieu, bords mangés par l'herbe.
 func _dirt() -> void:
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
@@ -484,9 +416,7 @@ func _hoses() -> void:
 	tube.begin(Mesh.PRIMITIVE_TRIANGLES)
 	var ends: Array[Transform3D] = []
 	var posts: Array[Transform3D] = []
-	var twigs: Array[Transform3D] = []
-	var rnd := RandomNumberGenerator.new()
-	rnd.seed = 5
+	var panels: Array[Transform3D] = []
 	var n := pts.size()
 	for s: float in [-1.0, 1.0]:
 		var i := 0
@@ -505,32 +435,18 @@ func _hoses() -> void:
 				for k in range(i + 6, stop - 3, 14):
 					posts.append(_edge(k, s, 0.7).translated_local(Vector3(s * 0.42, 0, 0)))
 			else:
-				for k in range(i + 3, stop - 2, 4):
-					for j in 4:
-						var q := _edge(k, s, 0.28 + j * 0.27)
-						twigs.append(q * Transform3D(Basis(Vector3.UP, rnd.randf_range(-0.14, 0.14)) * Basis(Vector3.RIGHT, PI / 2 + rnd.randf_range(-0.1, 0.1)) * Basis(Vector3.UP, rnd.randf() * TAU), Vector3(rnd.randf_range(-0.16, 0.16), 0, 0)))
-				for k in range(i + 1, stop, 6):
-					posts.append(_edge(k, s, 0.75).translated_local(Vector3((0.3 if k % 12 < 6 else -0.3), 0, 0)))
+				# panneaux de branches tressées
+				for k in range(i + 3, stop - 1, 6):
+					panels.append(_edge(k, s, -0.05).rotated_local(Vector3.UP, PI / 2 + (PI if k % 4 < 2 else 0.0)).scaled_local(Vector3(3.2, 2.1, 2.6)))
 			i = stop
 			part += 1
 	var mi := MeshInstance3D.new()
 	mi.mesh = tube.commit()
-	mi.material_override = Scenery.shader("""
-render_mode diffuse_lambert;
-void fragment(){
-	vec2 p = vec2(UV.x * 5.0 + UV.y * 8.0, UV.x * 5.0 - UV.y * 8.0);
-	vec2 g = abs(fract(p) - 0.5);
-	float l = smoothstep(0.38, 0.48, max(g.x, g.y));
-	ALBEDO = mix(vec3(0.012, 0.23, 0.105), vec3(0.04, 0.40, 0.19), l);
-	ROUGHNESS = 0.35;
-	SPECULAR = 0.5;
-}
-""")
+	mi.material_override = Scenery.skin("tuyau", 0.4, Vector3(0.42, 1, 1), Color(1.25, 1.25, 1.25))
 	add_child(mi)
 	_multi(Scenery.lathe([Vector2(0, -0.5), Vector2(0.4, -0.5), Vector2(0.46, -0.44), Vector2(0.46, -0.2), Vector2(0.41, -0.15), Vector2(0.41, 0.15), Vector2(0.46, 0.2), Vector2(0.46, 0.44), Vector2(0.4, 0.5), Vector2(0, 0.5)], 14), ends, [], Models.mat(Color("d9a441"), 0.3))
-	var bark := Scenery.skin("ecorce", 0.95, Vector3(1, 1, 1), Color(1.25, 1.2, 1.15))
-	_multi(Scenery.lathe([Vector2(0.17, -0.75), Vector2(0.15, 0.7), Vector2(0.11, 0.76), Vector2(0, 0.78)], 8), posts, [], bark)
-	_multi(Scenery.lathe([Vector2(0, -1.35), Vector2(0.08, -1.34), Vector2(0.13, 0.2), Vector2(0.09, 1.3), Vector2(0, 1.32)], 6), twigs, [], bark)
+	_multi(Scenery.lathe([Vector2(0.17, -0.75), Vector2(0.15, 0.7), Vector2(0.11, 0.76), Vector2(0, 0.78)], 8), posts, [], Scenery.skin("ecorce", 0.95, Vector3(1, 1, 1), Color(1.25, 1.2, 1.15)))
+	_spread("cloture", panels)
 
 ## Repère posé sur la barrière : Z le long de la piste.
 func _edge(i: int, s: float, h: float) -> Transform3D:
@@ -576,39 +492,10 @@ func _quad(st: SurfaceTool, a: Vector3, b: Vector3, c: Vector3, d: Vector3, col:
 		st.set_uv(t[k])
 		st.add_vertex(v[k])
 
-## Cuillère en bois, longueur 3,3, le long de Z.
-static var _spoon: ArrayMesh
-static func spoon() -> ArrayMesh:
-	if _spoon == null:
-		var st := SurfaceTool.new()
-		st.begin(Mesh.PRIMITIVE_TRIANGLES)
-		var along := Basis(Vector3.RIGHT, PI / 2)
-		st.append_from(Scenery.lathe([Vector2(0, -0.95), Vector2(0.09, -0.92), Vector2(0.13, -0.6), Vector2(0.1, 0.9), Vector2(0.13, 1.55), Vector2(0.1, 1.64), Vector2(0, 1.66)], 10), 0, Transform3D(along, Vector3.ZERO))
-		# la tête creuse : extérieur puis intérieur
-		var head := Scenery.lathe([Vector2(0, -0.2), Vector2(0.25, -0.17), Vector2(0.43, -0.05), Vector2(0.5, 0.09), Vector2(0.47, 0.12), Vector2(0.42, 0.08), Vector2(0.26, -0.03), Vector2(0, -0.07)], 20)
-		st.append_from(head, 0, Transform3D(Basis.from_scale(Vector3(1.0, 1.0, 1.4)), Vector3(0, 0.03, -1.0)))
-		_spoon = st.commit()
-	return _spoon
-
-static func beech() -> StandardMaterial3D:
-	var m := Scenery.skin("hetre", 0.7, Vector3(0.7, 0.35, 1), Color("f2cfa0"))
-	return m
-
 ## Fagots de spaghettis, cuillères et pinces à linge, en MultiMesh pour rester léger.
 func _barriers() -> void:
-	var bundle := Scenery.lathe([Vector2(0, -1.66), Vector2(0.47, -1.64), Vector2(0.44, -0.9), Vector2(0.4, 0), Vector2(0.44, 0.9), Vector2(0.47, 1.64), Vector2(0, 1.66)], 12)
-	var band := Scenery.lathe([Vector2(0.4, -0.16), Vector2(0.47, -0.12), Vector2(0.47, 0.12), Vector2(0.4, 0.16)], 14)
-	var st := SurfaceTool.new()
-	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	for s: float in [-1.0, 1.0]:
-		var arm := BoxMesh.new()
-		arm.size = Vector3(0.3, 1.5, 0.17)
-		st.append_from(arm, 0, Transform3D(Basis(Vector3.RIGHT, s * 0.13), Vector3(0, 0.95, s * 0.17)))
-	var pin := st.commit()
 	var pasta: Array[Transform3D] = []
 	var spoons: Array[Transform3D] = []
-	var bands: Array[Transform3D] = []
-	var bcol: Array[Color] = []
 	var pegs: Array[Transform3D] = []
 	var pcol: Array[Color] = []
 	var pins := [Color("e5484d"), Color("2f8fd8"), Color("f3c02c"), Color("43a95a")]
@@ -621,22 +508,31 @@ func _barriers() -> void:
 				continue
 			prev = p
 			var yaw := Basis(Vector3.UP, atan2(tan[i].x, tan[i].y))
-			var b := yaw * Basis(Vector3.RIGHT, PI / 2)
 			if k % 5 == 4:
-				spoons.append(Transform3D(yaw.scaled_local(Vector3(1.15, 1.5, 1.05)), Vector3(p.x, 0.3, p.y)))
+				spoons.append(Transform3D((yaw * Basis(Vector3.UP, PI / 2)).scaled_local(Vector3(3.6, 4.2, 3.6)), Vector3(p.x, 0.02, p.y)))
 			else:
-				pasta.append(Transform3D(b * Basis(Vector3.UP, k * 1.3), Vector3(p.x, 0.43, p.y)))
-				if k % 5 == 1:
-					pegs.append(Transform3D(yaw * Basis(Vector3.UP, 0.25) * Basis(Vector3.BACK, 0.2 * s), Vector3(p.x, 0.25, p.y)))
+				pasta.append(Transform3D((yaw * Basis(Vector3.UP, PI * (k % 2))).scaled_local(Vector3(2.4, 2.4, 3.65)), Vector3(p.x, -0.03, p.y)))
+				if k % 5 == 2:
+					# la pince mord le fagot, un peu de travers
+					pegs.append(Transform3D((yaw * Basis(Vector3.BACK, 0.2 * s) * Basis(Vector3.UP, 0.25)).scaled_local(Vector3(2.6, 2.1, 2.2)), Vector3(p.x, 0.42, p.y)))
 					pcol.append(pins[(k / 5) % 4])
-				else:
-					bands.append(Transform3D(b, Vector3(p.x, 0.43, p.y)))
-					bcol.append(pins[k % 4])
 			k += 1
-	_multi(bundle, pasta, [], Scenery.skin("pates", 0.55, Vector3(1.4, 1, 1), Color(1.35, 1.32, 1.2)))
-	_multi(Track.spoon(), spoons, [], beech())
-	_multi(band, bands, bcol, null)
-	_multi(pin, pegs, pcol, null)
+	_spread("pates", pasta)
+	_spread("cuillere", spoons)
+	_spread("pince", pegs, pcol, Models.paintable("pince", Color.WHITE, 1, Color("2a86d8")))
+
+## Range les exemplaires par carrés de 44 : ceux hors de l'écran ne coûtent rien.
+func _spread(name: String, xf: Array[Transform3D], cols := [], m: Material = null) -> void:
+	var cells := {}
+	for i in xf.size():
+		var c := Vector2i((Vector2(xf[i].origin.x, xf[i].origin.z) / 44.0).floor())
+		if not cells.has(c):
+			cells[c] = [[] as Array[Transform3D], []]
+		cells[c][0].append(xf[i])
+		if not cols.is_empty():
+			cells[c][1].append(cols[i])
+	for c in cells:
+		_multi(Models.thing(name), cells[c][0], cells[c][1], m if m else Models.look(name))
 
 func _multi(mesh: Mesh, xf: Array[Transform3D], cols: Array, m: Material) -> void:
 	var mm := MultiMesh.new()

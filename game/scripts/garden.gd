@@ -196,51 +196,17 @@ func _sandbox(p: Vector3) -> void:
 	for x: float in [-1.0, 1.0]:
 		_add(Models.rounded(), y, Vector3(x * 9.5, 0.75, -8.1), Vector3.ZERO, Vector3(1.5, 2.1, 5.4), n)
 		_add(Models.rounded(), y, Vector3(x * 9.5, 0.75, 9.4), Vector3.ZERO, Vector3(1.5, 2.1, 3.0), n)
-	# château
-	var c := Node3D.new()
-	c.position = Vector3(-4.4, 0, -7.4)
-	n.add_child(c)
-	_shade(p + c.position, Vector2(8, 8))
-	_add(lathe([Vector2(2.3, 0), Vector2(1.75, 2.6), Vector2(1.95, 2.65), Vector2(1.95, 2.95), Vector2(1.5, 2.95), Vector2(0, 2.9)], 24), sand, Vector3.ZERO, Vector3.ZERO, Vector3.ONE, c)
-	for k in 7:
-		var a := TAU * k / 7
-		_add(_box(Vector3(0.75, 0.6, 0.5)), sand, Vector3(sin(a) * 1.7, 3.2, cos(a) * 1.7), Vector3(0, a, 0), Vector3.ONE, c)
-	_add(_box(Vector3(0.9, 1.2, 0.3)), _mat(Color("8a6230"), 1.0), Vector3(0, 0.6, 2.05), Vector3(-0.2, 0, 0), Vector3.ONE, c)
-	Models.bar(c, _mat(Color("8a5a2b"), 0.8), Vector3(0, 2.9, 0), Vector3(0, 5.0, 0), 0.07)
-	_add(_box(Vector3(1.2, 0.75, 0.06)), _mat(Color("e23b3b"), 0.7), Vector3(0.65, 4.6, 0), Vector3(0, 0.2, 0.05), Vector3.ONE, c)
-	# seau et pelle
-	var b := Node3D.new()
-	b.position = Vector3(3.6, 0, -7.3)
-	n.add_child(b)
-	_shade(p + b.position, Vector2(8, 8))
-	var red := _mat(Color("d8231f"), 0.3)
-	_add(lathe([Vector2(0, 0), Vector2(1.6, 0), Vector2(2.2, 3.7), Vector2(2.45, 3.7), Vector2(2.5, 4.1), Vector2(2.2, 4.15), Vector2(2.05, 3.7), Vector2(1.95, 3.2)], 32), red, Vector3.ZERO, Vector3.ZERO, Vector3.ONE, b)
-	_add(Models.ball(), sand, Vector3(0, 3.3, 0), Vector3.ZERO, Vector3(3.9, 1.7, 3.9), b)
-	var ring := TorusMesh.new()
-	ring.inner_radius = 2.28
-	ring.outer_radius = 2.5
-	ring.rings = 32
-	ring.ring_segments = 8
-	_add(ring, y, Vector3(0, 3.5, 0), Vector3(0.5, 0, 0), Vector3.ONE, b)
-	var blue := _mat(Color("1f63c6"), 0.3)
-	Models.bar(b, blue, Vector3(0.3, 3.4, 0), Vector3(1.3, 7.0, -0.6), 0.2)
-	_add(Models.rounded(), blue, Vector3(1.42, 7.4, -0.67), Vector3(0, 0, -0.27), Vector3(1.6, 0.45, 0.45), b)
+	_shade(p + Vector3(-4.2, 0, -7.0), Vector2(11, 11))
+	var m := Models.paintable("chateau", Color.WHITE, 0)
+	m.set_shader_parameter("light", 1.5)
+	_prop("chateau", Vector3(-4.2, 0, -7.0), 8.6, 0.25, n, m)
+	_shade(p + Vector3(4.2, 0, -7.3), Vector2(8, 8))
+	_prop("seau", Vector3(4.2, 0, -7.3), 7.6, -0.3, n)
 
 func _watering_can(p: Vector3) -> void:
 	_shade(p, Vector2(13, 13))
 	var n := _group(p)
-	var g := _mat(Color("2f7d58"), 0.4)
-	_add(lathe([Vector2(0, 0), Vector2(3.4, 0), Vector2(3.5, 0.3), Vector2(3.35, 0.5), Vector2(3.3, 2.4), Vector2(3.45, 2.55), Vector2(3.3, 2.7), Vector2(3.2, 5.6), Vector2(3.35, 5.8), Vector2(3.1, 5.9), Vector2(2.9, 5.6)], 36), g, Vector3.ZERO, Vector3.ZERO, Vector3.ONE, n)
-	_add(Models.cyl(), _mat(Color("8fc7dd"), 0.1), Vector3(0, 5.2, 0), Vector3.ZERO, Vector3(6, 0.1, 6), n)
-	Models.bar(n, g, Vector3(-3.0, 1.4, -0.4), Vector3(-8.0, 6.6, -1.1), 0.55)
-	Models.bar(n, g, Vector3(-3.1, 5.2, -0.4), Vector3(-6.4, 5.0, -0.9), 0.14)
-	_add(lathe([Vector2(0.5, 0), Vector2(1.45, 1.2), Vector2(1.5, 1.4), Vector2(0, 1.6)], 22), g, Vector3(-7.8, 6.5, -1.1), Vector3(0, 0, 1.15), Vector3.ONE, n)
-	var ring := TorusMesh.new()
-	ring.inner_radius = 2.5
-	ring.outer_radius = 2.95
-	ring.rings = 30
-	ring.ring_segments = 9
-	_add(ring, g, Vector3(2.0, 5.2, 0), Vector3(PI / 2, 0, 0), Vector3(1, 1, 1.05), n)
+	_prop("arrosoir", Vector3(-2.4, 0, 0), 14.0, -PI / 2, n)
 	# gouttes qui tombent dans la flaque
 	var w := CPUParticles3D.new()
 	var drop := SphereMesh.new()
@@ -261,122 +227,43 @@ func _watering_can(p: Vector3) -> void:
 	w.initial_velocity_min = 4.0
 	w.initial_velocity_max = 7.0
 	w.gravity = Vector3(0, -24, 0)
-	w.position = Vector3(-9.4, 6.0, -1.2)
+	w.position = Vector3(-9.4, 5.6, 0)
 	n.add_child(w)
 
 func _gnome(p: Vector3) -> void:
 	_shade(p, Vector2(9, 9))
-	var n := _group(p, 0.2)
-	var skin_c := _mat(Color("f0b48c"), 0.6)
-	var blue := _mat(Color("2b6cb8"), 0.5)
-	var white := _mat(Color("f7f5ee"), 0.7)
-	var red := _mat(Color("d8231f"), 0.4)
-	var boot := _mat(Color("4a2c1a"), 0.5)
-	for s: float in [-1.0, 1.0]:
-		_add(Models.ball(), boot, Vector3(s * 0.95, 0.55, 0.45), Vector3.ZERO, Vector3(1.5, 1.2, 2.5), n)
-		_add(Models.ball(), _mat(Color.BLACK, 0.2), Vector3(s * 0.48, 5.05, 1.38), Vector3.ZERO, Vector3(0.24, 0.32, 0.16), n)
-		_add(Models.ball(), skin_c, Vector3(s * 1.5, 4.7, 0), Vector3.ZERO, Vector3(0.5, 0.8, 0.5), n)
-		_add(Models.ball(), white, Vector3(s * 0.5, 4.35, 1.45), Vector3(0, 0, s * 0.35), Vector3(1.0, 0.45, 0.5), n)
-	_add(lathe([Vector2(1.5, 0.7), Vector2(2.05, 1.2), Vector2(2.0, 2.4), Vector2(1.5, 3.6), Vector2(1.0, 4.1), Vector2(0, 4.2)], 28), blue, Vector3.ZERO, Vector3.ZERO, Vector3.ONE, n)
-	_add(lathe([Vector2(2.08, 1.65), Vector2(2.12, 1.7), Vector2(2.1, 2.05), Vector2(2.04, 2.1)], 28), boot, Vector3.ZERO, Vector3.ZERO, Vector3.ONE, n)
-	_add(_box(Vector3(0.7, 0.55, 0.12)), _mat(Color("f2c12e"), 0.25), Vector3(0, 1.87, 2.12), Vector3.ZERO, Vector3.ONE, n)
-	_add(Models.ball(), skin_c, Vector3(0, 4.7, 0), Vector3.ZERO, Vector3(3.0, 2.7, 2.9), n)
-	_add(Models.ball(), white, Vector3(0, 3.75, 0.85), Vector3(0.25, 0, 0), Vector3(2.7, 2.9, 1.7), n)
-	_add(Models.ball(), _mat(Color("e88b6c"), 0.5), Vector3(0, 4.65, 1.6), Vector3.ZERO, Vector3(0.6, 0.55, 0.6), n)
-	_add(lathe([Vector2(1.35, -0.1), Vector2(1.62, 0.0), Vector2(1.6, 0.3), Vector2(1.2, 1.5), Vector2(0.7, 2.9), Vector2(0.25, 4.1), Vector2(0, 4.3)], 28), red, Vector3(0, 5.35, -0.1), Vector3(-0.08, 0, 0.08), Vector3.ONE, n)
-	Models.bar(n, blue, Vector3(1.4, 3.2, 0.1), Vector3(3.0, 4.6, 0.3), 0.45)
-	_add(Models.ball(), skin_c, Vector3(3.3, 5.0, 0.35), Vector3.ZERO, Vector3(1.0, 1.1, 0.7), n)
-	Models.bar(n, blue, Vector3(-1.4, 3.2, 0.1), Vector3(-2.4, 1.9, 0.7), 0.45)
-	_add(Models.ball(), skin_c, Vector3(-2.4, 1.6, 0.8), Vector3.ZERO, Vector3(0.9, 0.9, 0.8), n)
+	_prop("nain", p, 10.0, 0.2)
 
 func _make_snail() -> Node3D:
 	var n := _placed(Vector3(0, -50, 0))
-	var skin_c := _mat(Color("cfa574"), 0.4)
-	_add(Models.ball(), skin_c, Vector3(0, 0.35, 0.1), Vector3.ZERO, Vector3(1.7, 0.95, 5.0), n)
-	_add(Models.ball(), skin_c, Vector3(0, 1.0, 1.9), Vector3(0.35, 0, 0), Vector3(1.15, 2.1, 1.2), n)
-	_add(Models.ball(), skin_c, Vector3(0, 1.9, 2.2), Vector3.ZERO, Vector3(1.4, 1.25, 1.5), n)
-	var white := _mat(Color.WHITE, 0.2)
-	for s: float in [-1.0, 1.0]:
-		Models.bar(n, skin_c, Vector3(s * 0.3, 2.2, 2.3), Vector3(s * 0.55, 3.25, 2.5), 0.1)
-		_add(Models.ball(), white, Vector3(s * 0.56, 3.45, 2.52), Vector3.ZERO, Vector3.ONE * 0.62, n)
-		_add(Models.ball(), _mat(Color.BLACK, 0.15), Vector3(s * 0.56, 3.5, 2.76), Vector3.ZERO, Vector3.ONE * 0.3, n)
-	var shell := shader("""
-render_mode diffuse_lambert;
-varying vec3 v;
-void vertex(){ v = VERTEX * 2.0; }
-void fragment(){
-	float r = length(v.yz), a = atan(v.y, v.z) / 6.2832;
-	float s = fract(r * 2.6 - a * sign(v.x));
-	vec3 c = mix(vec3(0.30, 0.10, 0.035), vec3(0.72, 0.36, 0.12), smoothstep(0.05, 0.45, s) * (1.0 - smoothstep(0.8, 1.0, s)));
-	ALBEDO = c * (0.85 + 0.15 * sin(a * 90.0));
-	ROUGHNESS = 0.3;
-}
-""")
-	_add(Models.ball(), shell, Vector3(0, 1.75, -0.35), Vector3.ZERO, Vector3(2.0, 3.1, 3.2), n)
+	_prop("escargot", Vector3.ZERO, 5.0, 0.0, n)
 	return n
 
 func _ladybug(p: Vector3, s: float, c: Color) -> void:
 	var n := _group(p)
-	var black := _mat(Color("17171b"), 0.3)
-	_add(Models.ball(), _mat(c, 0.2), Vector3(0, 0.3, 0) * s, Vector3.ZERO, Vector3(0.95, 0.85, 1.15) * s, n)
-	_add(Models.ball(), black, Vector3(0, 0.27, 0.52) * s, Vector3.ZERO, Vector3(0.6, 0.5, 0.45) * s, n)
-	_add(_box(Vector3(0.03, 0.3, 1.0) * s), black, Vector3(0, 0.592, -0.03) * s, Vector3.ZERO, Vector3.ONE, n)
-	for e: float in [-1.0, 1.0]:
-		_add(Models.ball(), _mat(Color.WHITE, 0.2), Vector3(e * 0.18, 0.36, 0.66) * s, Vector3.ZERO, Vector3.ONE * 0.16 * s, n)
-		for k in 3:
-			var d := Vector3(e * (0.3 if k != 1 else 0.36), 0, 0.27 - k * 0.27)
-			d.y = 0.3 + 0.425 * sqrt(maxf(1.0 - pow(d.x / 0.475, 2) - pow(d.z / 0.575, 2), 0.02))
-			_add(Models.ball(), black, d * s, Vector3(0, 0, -e * 0.7), Vector3(0.2, 0.05, 0.2) * s, n)
+	_prop("coccinelle", Vector3.ZERO, 1.45 * s, 0.0, n, Models.look("coccinelle") if c == Color("d9271f") else Models.paintable("coccinelle", c, 1, Color("c01409")))
 	_bugs.append([n, p, 0.35 / s * 2.0, p.x])
 
 func _flowerpot(p: Vector3, r: float, plant: int) -> void:
 	_shade(p, Vector2.ONE * r * 3.2)
-	_add(lathe([Vector2(0, 0), Vector2(0.68, 0), Vector2(0.9, 1.25), Vector2(1.02, 1.25), Vector2(1.06, 1.7), Vector2(1.0, 1.75), Vector2(0.92, 1.72), Vector2(0.88, 1.5)], 36), skin("pot", 0.9, Vector3(3, 1, 1)), p, Vector3.ZERO, Vector3.ONE * r)
+	_prop("pot", p, Vector3(2.2, 1.97, 2.2) * r, p.x)
 	_add(Models.cyl(), _mat(Color("3a2415"), 1.0), p + Vector3(0, 1.55 * r, 0), Vector3.ZERO, Vector3(1.78 * r, 0.05, 1.78 * r))
 	_potted.append([p + Vector3(0, 1.5 * r, 0), r * 2.2, plant])
 
 func _trowel(p: Vector3, yaw: float) -> void:
 	_shade(p, Vector2(5, 17), yaw)
-	var n := _group(p, yaw)
-	_add(lathe([Vector2(0, -3.2), Vector2(0.5, -3.1), Vector2(0.6, -2), Vector2(0.45, 0), Vector2(0.62, 1.6), Vector2(0.4, 1.9), Vector2(0, 1.9)], 18), skin("hetre", 0.6, Vector3(1, 1, 1), Color("e0793a")), Vector3(0, 0.25, -4), Vector3(PI / 2, 0, 0), Vector3.ONE, n)
-	var steel := _mat(Color("9fb0bd"), 0.25)
-	Models.bar(n, steel, Vector3(0, 0.3, -2.2), Vector3(0, 0.4, 1.0), 0.2)
-	_add(Models.ball(), steel, Vector3(0, 0.2, 3.6), Vector3.ZERO, Vector3(3.2, 0.5, 6.4), n)
+	_prop("truelle", Vector3(p.x, 0.05, p.z), 14.5, yaw)
 
 func _berry(p: Vector3, s: float, yaw: float) -> void:
 	_shade(Vector3(p.x, 0, p.z), Vector2.ONE * s * 3.4)
-	var n := _group(p, yaw)
+	var n := _group(Vector3(p.x, s * 0.78, p.z), yaw)
 	n.rotation.x = 1.25
-	n.scale = Vector3.ONE * s
-	var red := shader("""
-render_mode diffuse_lambert;
-void fragment(){
-	vec2 g = vec2(UV.x * 14.0, UV.y * 9.0);
-	g.x += 0.5 * mod(floor(g.y), 2.0);
-	vec2 q = (fract(g) - 0.5) * vec2(1.6, 1.0);
-	float seed = 1.0 - smoothstep(0.10, 0.17, length(q));
-	ALBEDO = mix(vec3(0.72, 0.02, 0.02), vec3(0.95, 0.62, 0.16), seed);
-	ROUGHNESS = 0.3;
-}
-""")
-	_add(lathe([Vector2(0, -1.2), Vector2(0.3, -1.05), Vector2(0.65, -0.55), Vector2(0.92, 0.1), Vector2(0.95, 0.5), Vector2(0.7, 0.85), Vector2(0, 0.9)], 26), red, Vector3.ZERO, Vector3.ZERO, Vector3.ONE, n)
-	for k in 6:
-		var a := TAU * k / 6
-		_add(Models.ball(), _mat(Color("4f9a2f"), 0.6), Vector3(sin(a) * 0.45, 0.93, cos(a) * 0.45), Vector3(0.25, a, 0), Vector3(0.34, 0.09, 0.95), n)
-	Models.bar(n, _mat(Color("5f9f3a"), 0.6), Vector3(0, 0.9, 0), Vector3(0.1, 1.6, 0.1), 0.07)
+	_prop("fraises", Vector3(0, -1.4 * s, 0), 2.9 * s, 0.0, n)
 
 func _cones() -> void:
-	var body := lathe([Vector2(0.52, 0.12), Vector2(0.14, 1.5), Vector2(0, 1.53)], 16)
 	for c in [[Vector3(46.2, 0, 21.5), "f07a1c"], [Vector3(44.0, 0, 23.2), "2a70c9"], [Vector3(13.5, 0, 17.2), "f07a1c"], [Vector3(-17.2, 0, 22.4), "d8302a"], [Vector3(36.5, 0, 1.6), "2a70c9"], [Vector3(9.6, 0, 1.2), "f07a1c"], [Vector3(-44.5, 0, -22.5), "d8302a"], [Vector3(-31.0, 0, 4.2), "f07a1c"]]:
 		_shade(c[0], Vector2(2.6, 2.6))
-		_add(body, shader("""
-render_mode diffuse_lambert;
-uniform vec4 c : source_color;
-varying float y;
-void vertex(){ y = VERTEX.y; }
-void fragment(){ ALBEDO = mix(c.rgb, vec3(0.93, 0.91, 0.85), step(0.5, y) * step(y, 0.8) + step(1.05, y) * step(y, 1.25)); ROUGHNESS = 0.5; }
-""", {"c": Color(c[1])}), c[0], Vector3.ZERO, Vector3.ONE * 1.35)
-		_add(Models.rounded(), _mat(Color(c[1]), 0.5), c[0] + Vector3(0, 0.1, 0), Vector3.ZERO, Vector3(1.7, 0.22, 1.7))
+		_prop("cone", c[0], 2.4, c[0].x, null, Models.look("cone") if c[1] == "f07a1c" else Models.paintable("cone", Color(c[1]), 1, Color("e07818")))
 
 # ---------------------------------------------------------------- semis
 
@@ -403,17 +290,12 @@ func _stones() -> void:
 	var r := RandomNumberGenerator.new()
 	r.seed = 11
 	var xf: Array[Transform3D] = []
-	var col: Array[Color] = []
 	while xf.size() < 130:
 		var p := Vector2(r.randf_range(-92, 92), r.randf_range(-62, 62))
 		if _room(t, p) > 7.0 and _free(p, 0.0):
 			var s := r.randf_range(0.35, 1.1)
-			xf.append(Transform3D(Basis(Vector3.UP, r.randf() * TAU).scaled_local(Vector3(1.3, 0.7, 1.0) * s), Vector3(p.x, s * 0.15, p.y)))
-			col.append(Color("9c938a").lerp(Color("c9b79c"), r.randf()))
-	var pebble := SphereMesh.new()
-	pebble.radial_segments = 10
-	pebble.rings = 5
-	t._multi(pebble, xf, col, null)
+			xf.append(Transform3D(Basis(Vector3.UP, r.randf() * TAU).scaled_local(Vector3.ONE * s * 1.45), Vector3(p.x, -0.06, p.y)))
+	t._multi(Models.thing("cailloux"), xf, [], Models.look("cailloux"))
 	var n: Node3D = t.get_child(0)
 	t.remove_child(n)
 	n.top_level = true

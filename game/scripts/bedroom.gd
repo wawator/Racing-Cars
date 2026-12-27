@@ -33,9 +33,9 @@ func build() -> void:
 	_slipper(Vector3(-76, 0, 14), 0.5)
 	_slipper(Vector3(-68, 0, 23.5), 0.9)
 	_books(Vector3(28, 0, -29), 0.3, 5)
-	_cubes(Vector3(24, 0, -6), ["A", "B", "C"])
-	_cubes(Vector3(14, 0, 27), ["1", "2", "3"])
-	_cubes(Vector3(34, 0, 27.5), ["V", "R", "O"])
+	_cubes(Vector3(24, 0, -6))
+	_cubes(Vector3(14, 0, 27))
+	_cubes(Vector3(34, 0, 27.5))
 	_crayon(Vector3(40, 0.7, -14), 0.5, Color("e5372f"))
 	_crayon(Vector3(17, 0.7, -38), -0.7, Color("43a94a"))
 	_crayon(Vector3(-8, 0.7, 26.5), 1.45, Color("ffc21f"))
@@ -45,8 +45,8 @@ func build() -> void:
 	_books(Vector3(103, 0, -30), -0.2, 6)
 	_books(Vector3(-30, 0, -74), 0.1, 4)
 	_teddy(Vector3(24, 0, -76), 0.1, 1.15)
-	_cubes(Vector3(-84, 0, -52), ["D", "O", "D"])
-	_cubes(Vector3(104, 0, 20), ["Z", "Z", "Z"])
+	_cubes(Vector3(-84, 0, -52))
+	_cubes(Vector3(104, 0, 20))
 	_crayon(Vector3(-20, 0.7, 57), 1.6, Color("2f7fe0"))
 	_crayon(Vector3(30, 0.7, 58), 1.35, Color("f58220"))
 	_slipper(Vector3(68, 0, 60), 2.2)
@@ -200,50 +200,22 @@ void fragment(){
 			for w: int in [-9, 9]:
 				var e := t._edge(i + w, s, 0.0).origin
 				var p := _group(Vector3(e.x, 0, e.z), t._edge(i + w, s, 0).basis.get_euler().y + PI)
-				var white := _mat(Color("f4f4f0"), 0.4)
-				_add(Models.cyl(), white, Vector3(0, 1.9, 0), Vector3.ZERO, Vector3(0.3, 3.8, 0.3), p)
-				_add(Models.cyl(), _mat(Color("e5372f"), 0.4), Vector3(0, 1.6, 0), Vector3.ZERO, Vector3(0.33, 0.6, 0.33), p)
-				for a: float in [0.7, -0.7]:
-					_add(_box(Vector3(2.0, 0.34, 0.12)), white, Vector3(0, 4.4, 0), Vector3(0, 0, a), Vector3.ONE, p)
-				_add(Models.rounded(), _mat(Color("1b1c22"), 0.5), Vector3(0, 3.3, 0), Vector3.ZERO, Vector3(1.6, 0.75, 0.35), p)
+				_prop("signal", Vector3.ZERO, 5.4, 0.0, p)
 				var l := []
-				for x: float in [-0.4, 0.4]:
-					l.append(_add(Models.ball(), Models.mat(Color("ff2a1c"), 0.2, 2.0), Vector3(x, 3.3, 0), Vector3.ZERO, Vector3(0.55, 0.55, 0.6), p))
+				for x: float in [-0.82, 0.82]:
+					l.append(_add(Models.ball(), Models.mat(Color("ff2a1c"), 0.2, 2.0), Vector3(x, 2.27, 0.42), Vector3.ZERO, Vector3(0.85, 0.85, 0.5), p))
 				_signals.append([l[0], l[1], g])
 	t.free()
-	_train = [_engine(), _wagon(Color("ffc21f"), Color("e5372f")), _wagon(Color("43a94a"), Color("2f7fe0"))]
-
-func _wheels(n: Node3D, c: Color) -> void:
-	for x: float in [-1.0, 1.0]:
-		for z: float in [-1.0, 1.0]:
-			_add(Models.cyl(), _mat(c, 0.4), Vector3(x * 0.95, 0.45, z), Vector3(0, 0, PI / 2), Vector3(0.95, 0.24, 0.95), n)
-			_add(Models.cyl(), _mat(Color("f4e3b8"), 0.5), Vector3(x * 1.05, 0.45, z), Vector3(0, 0, PI / 2), Vector3(0.45, 0.14, 0.45), n)
+	_train = [_engine(), _wagon(), _wagon()]
 
 func _engine() -> Node3D:
 	var n := _group(Vector3.ZERO)
-	var red := _mat(Color("e5372f"), 0.3)
-	var blue := _mat(Color("2f6fd0"), 0.3)
-	var gold := _mat(Color("ffc21f"), 0.3)
-	_wheels(n, Color("e5372f"))
-	_add(Models.rounded(), _mat(Color("2a2c36"), 0.5), Vector3(0, 0.72, 0), Vector3.ZERO, Vector3(1.7, 0.5, 3.4), n)
-	_add(Models.cyl(), Models.mat(Color("37a34a"), 0.25), Vector3(0, 1.55, 0.55), Vector3(PI / 2, 0, 0), Vector3(1.6, 2.2, 1.6), n)
-	_add(Models.cyl(), gold, Vector3(0, 1.55, 1.68), Vector3(PI / 2, 0, 0), Vector3(1.3, 0.16, 1.3), n)
-	_add(Models.rounded(), blue, Vector3(0, 1.95, -1.05), Vector3.ZERO, Vector3(1.9, 2.1, 1.4), n)
-	_add(Models.rounded(), red, Vector3(0, 3.1, -1.05), Vector3.ZERO, Vector3(2.3, 0.35, 1.9), n)
-	_add(lathe([Vector2(0.24, 0), Vector2(0.24, 0.7), Vector2(0.46, 1.05), Vector2(0.4, 1.1), Vector2(0, 1.0)], 16), red, Vector3(0, 2.25, 1.1), Vector3.ZERO, Vector3.ONE, n)
-	_add(Models.ball(), gold, Vector3(0, 2.35, 0.2), Vector3.ZERO, Vector3.ONE * 0.6, n)
-	_add(Models.ball(), Models.mat(Color("fff0b8"), 0.2, 1.6), Vector3(0, 1.75, 1.82), Vector3.ZERO, Vector3(0.6, 0.6, 0.35), n)
+	_prop("locomotive", Vector3.ZERO, 3.9, 0.0, n)
 	return n
 
-func _wagon(c: Color, roof: Color) -> Node3D:
+func _wagon() -> Node3D:
 	var n := _group(Vector3.ZERO)
-	_wheels(n, roof)
-	_add(Models.rounded(), _mat(c, 0.35), Vector3(0, 1.55, 0), Vector3.ZERO, Vector3(1.9, 1.8, 3.2), n)
-	_add(Models.rounded(), _mat(roof, 0.35), Vector3(0, 2.6, 0), Vector3.ZERO, Vector3(2.2, 0.4, 3.5), n)
-	for x: float in [-1.0, 1.0]:
-		for z: float in [-0.8, 0.8]:
-			_add(Models.rounded(), Models.mat(Color("ffe29a"), 0.3, 0.9), Vector3(x * 0.93, 1.8, z), Vector3.ZERO, Vector3(0.12, 0.7, 0.9), n)
-	Models.bar(n, _mat(Color("2a2c36"), 0.5), Vector3(0, 0.7, 1.5), Vector3(0, 0.7, 2.2), 0.12)
+	_prop("wagon", Vector3.ZERO, 3.6, PI / 2, n)
 	return n
 
 # ---------------------------------------------------------------- jouets
@@ -275,137 +247,43 @@ func _castle(i: int) -> void:
 		for z: float in [-3.0, 3.0]:
 			b.call(Vector3(x, 10.2, z), Vector3(1.9, 1.6, 1.9), ["e5372f", "ffc21f", "2f7fe0"][int(x / 3.6) + 1])
 
-func _fur(tint := Color.WHITE) -> StandardMaterial3D:
-	var m := skin("peluche", 1.0, Vector3.ONE, tint)
-	m.uv1_triplanar = true
-	m.uv1_scale = Vector3.ONE * 0.75
-	m.metallic_specular = 0.0
-	return m
-
 func _teddy(p: Vector3, yaw: float, s: float) -> void:
 	_shade(p, Vector2(19, 19) * s)
-	var n := _group(p, yaw)
-	n.scale = Vector3.ONE * s
-	var f := _fur(Color(1.0, 0.86, 0.72))
-	var light := _fur(Color(1.35, 1.25, 1.1))
-	var dark := _mat(Color("2a1a14"), 0.2)
-	_add(Models.ball(), f, Vector3(0, 4.4, 0), Vector3.ZERO, Vector3(8.6, 9.0, 7.6), n)
-	_add(Models.ball(), light, Vector3(0, 4.3, 1.4), Vector3.ZERO, Vector3(5.8, 6.2, 5.6), n)
-	_add(Models.ball(), f, Vector3(0, 10.4, 0.5), Vector3.ZERO, Vector3(7.4, 6.8, 6.8), n)
-	_add(Models.ball(), light, Vector3(0, 9.5, 3.3), Vector3.ZERO, Vector3(3.4, 2.7, 2.8), n)
-	_add(Models.ball(), dark, Vector3(0, 10.2, 4.6), Vector3.ZERO, Vector3(1.2, 0.8, 0.7), n)
-	for x: float in [-1.0, 1.0]:
-		_add(Models.ball(), f, Vector3(x * 2.9, 13.2, 0.1), Vector3.ZERO, Vector3(2.9, 2.9, 1.6), n)
-		_add(Models.ball(), light, Vector3(x * 2.9, 13.2, 0.55), Vector3.ZERO, Vector3(1.8, 1.8, 1.0), n)
-		_add(Models.ball(), dark, Vector3(x * 1.45, 11.1, 3.45), Vector3.ZERO, Vector3(0.75, 0.9, 0.5), n)
-		_add(Models.ball(), _mat(Color.WHITE, 0.1), Vector3(x * 1.35, 11.35, 3.72), Vector3.ZERO, Vector3.ONE * 0.24, n)
-		_add(Models.ball(), f, Vector3(x * 4.4, 5.6, 1.4), Vector3(-0.5, 0, x * 0.75), Vector3(2.7, 6.2, 2.9), n)
-		_add(Models.ball(), f, Vector3(x * 3.2, 1.7, 4.0), Vector3(0, x * 0.35, 0), Vector3(3.5, 3.4, 7.2), n)
-		_add(Models.ball(), light, Vector3(x * 4.3, 1.9, 7.1), Vector3(0, x * 0.35, 0), Vector3(2.7, 2.9, 1.2), n)
-		# nœud papillon
-		_add(Models.ball(), _mat(Color("e5372f"), 0.7), Vector3(x * 1.3, 7.6, 3.3), Vector3(0, 0, x * 0.3), Vector3(2.5, 1.6, 1.0), n)
-	_add(Models.ball(), _mat(Color("b8221c"), 0.7), Vector3(0, 7.6, 3.6), Vector3.ZERO, Vector3.ONE * 1.0, n)
+	_prop("ours", p, 15.0 * s, yaw)
 
 func _nightlight(p: Vector3) -> void:
 	_shade(p, Vector2(13, 13))
-	_add(lathe([Vector2(4.0, 0), Vector2(4.3, 0.4), Vector2(3.9, 2.4), Vector2(3.6, 2.8)], 36), _mat(Color("f4f2ec"), 0.35), p)
-	_add(lathe([Vector2(3.6, 0), Vector2(3.55, 0.7), Vector2(3.1, 1.9), Vector2(2.2, 2.9), Vector2(1.1, 3.45), Vector2(0, 3.6)], 36), shader("""
-render_mode unshaded;
-void fragment(){
-	vec2 g = vec2(UV.x * 11.0, UV.y * 5.0);
-	g.x += 0.5 * mod(floor(g.y), 2.0);
-	vec2 q = fract(g) - 0.5;
-	q.x *= max(UV.y, 0.25) * 1.3;
-	float a = atan(q.y, q.x);
-	float star = smoothstep(0.03, 0.0, length(q) - 0.17 - 0.07 * cos(a * 5.0 + 1.5));
-	vec3 c = mix(vec3(0.05, 0.12, 0.42), vec3(0.16, 0.30, 0.78), UV.y);
-	ALBEDO = mix(c, vec3(1.0, 0.92, 0.62), star * (0.85 + 0.15 * sin(TIME * 2.0 + floor(g.x) * 1.7)));
-}
-"""), p + Vector3(0, 2.7, 0))
+	var m := Models.paintable("veilleuse", Color.WHITE, 0)
+	m.set_shader_parameter("glow", 0.85)
+	_prop("veilleuse", p, 9.5, 0.0, null, m)
 
 func _spinning_top(p: Vector3) -> void:
 	_shade(p, Vector2(11, 11))
 	_top = _group(p)
-	var body := lathe([Vector2(0, 0), Vector2(0.3, 0.3), Vector2(1.0, 1.6), Vector2(3.6, 3.2), Vector2(3.9, 3.8), Vector2(3.4, 4.4), Vector2(1.2, 5.4), Vector2(0.45, 5.7), Vector2(0.4, 7.6), Vector2(0.7, 7.9), Vector2(0.5, 8.4), Vector2(0, 8.5)], 36)
-	_add(body, shader("""
-render_mode diffuse_lambert;
-varying vec3 v;
-void vertex(){ v = VERTEX; }
-void fragment(){
-	float k = floor(v.y * 1.6), a = step(0.5, fract(UV.x * 6.0));
-	vec3 c = mod(k, 3.0) < 0.5 ? vec3(0.80, 0.04, 0.03) : (mod(k, 3.0) < 1.5 ? vec3(0.95, 0.55, 0.02) : vec3(0.05, 0.38, 0.40));
-	ALBEDO = mix(c, vec3(0.92, 0.85, 0.65), a * step(3.3, v.y) * step(v.y, 4.3) * 0.8);
-	ROUGHNESS = 0.2;
-}
-"""), Vector3.ZERO, Vector3.ZERO, Vector3.ONE, _top)
+	_prop("toupie", Vector3.ZERO, 9.5, 0.0, _top)
 
 func _slipper(p: Vector3, yaw: float) -> void:
-	_shade(p, Vector2(10, 17), yaw)
-	var n := _group(p, yaw)
-	var f := _fur(Color(1.25, 1.12, 1.0))
-	_add(Models.rounded(), _mat(Color("8a5a48"), 0.9), Vector3(0, 0.45, 0), Vector3.ZERO, Vector3(5.8, 0.9, 13.0), n)
-	_add(Models.rounded(), f, Vector3(0, 1.0, 0), Vector3.ZERO, Vector3(5.5, 0.8, 12.6), n)
-	_add(Models.ball(), f, Vector3(0, 1.5, 3.0), Vector3.ZERO, Vector3(6.8, 5.6, 8.4), n)
-	_add(Models.ball(), _mat(Color("3a241c"), 1.0), Vector3(0, 1.7, -0.7), Vector3.ZERO, Vector3(4.6, 3.4, 2.4), n)
-	for x: float in [-1.0, 1.0]:
-		_add(Models.ball(), f, Vector3(x * 1.8, 4.3, 2.6), Vector3.ZERO, Vector3(2.0, 2.0, 1.3), n)
-		_add(Models.ball(), _mat(Color("1b1512"), 0.2), Vector3(x * 1.1, 3.5, 5.6), Vector3.ZERO, Vector3.ONE * 0.5, n)
-	_add(Models.ball(), _mat(Color("f06fa8"), 0.5), Vector3(0, 2.9, 6.9), Vector3.ZERO, Vector3(0.9, 0.7, 0.6), n)
+	_shade(p, Vector2(11, 17), yaw)
+	_prop("chausson", p, 13.5, yaw)
 
 func _books(p: Vector3, yaw: float, count: int) -> void:
-	_shade(p, Vector2(20, 24), yaw)
-	var n := _group(p, yaw)
-	var cols := [Color("d8433a"), Color("2f7fe0"), Color("f2b01e"), Color("3f9e57"), Color("7b4fc4"), Color("e8762c")]
-	var y := 0.0
-	for i in count:
-		var last := i == count - 1
-		var h := 1.5 + 0.35 * sin(i * 2.3)
-		var s := Vector3(12.0 - i * 0.35, h, 15.5 - i * 0.5)
-		var g := Node3D.new()
-		g.position = Vector3(sin(i * 1.9) * 0.6, y, cos(i * 2.7) * 0.6)
-		g.rotation.y = sin(i * 4.1) * 0.22
-		n.add_child(g)
-		var c := _mat(Color("1f9aa8") if last else cols[(i + int(absf(p.x))) % 6], 0.6)
-		_add(_box(Vector3(s.x - 0.6, h - 0.3, s.z - 0.6)), _mat(Color("efe6cd"), 1.0), Vector3(0.15, h / 2, 0), Vector3.ZERO, Vector3.ONE, g)
-		for e: float in [0.08, h - 0.08]:
-			_add(_box(Vector3(s.x, 0.17, s.z)), c, Vector3(0, e, 0), Vector3.ZERO, Vector3.ONE, g)
-		_add(_box(Vector3(0.3, h, s.z)), c, Vector3(-s.x / 2, h / 2, 0), Vector3.ZERO, Vector3.ONE, g)
-		y += h
-		if last:
-			_add(_quad(Vector2(s.x, s.z)), skin("livre", 0.6), Vector3(0, h + 0.02, 0), FLAT, Vector3.ONE, g).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_shade(p, Vector2(22, 22), yaw)
+	_prop("livres", p, 14.5, yaw)
+	if count > 5:
+		_prop("livres", p + Vector3(0, 10.0, 0), 11.0, yaw + 0.5)
 
-func _cubes(p: Vector3, letters: Array) -> void:
+func _cubes(p: Vector3) -> void:
 	_shade(p, Vector2(16, 11))
 	var n := _group(p, 0.12)
-	var cols := [Color("e5372f"), Color("2f7fe0"), Color("ffc21f"), Color("43a94a")]
-	for i in letters.size():
-		var c: Color = cols[(i + int(absf(p.x + p.z))) % 4]
-		var g := Node3D.new()
-		g.position = [Vector3(-2.7, 2.1, 0.3), Vector3(2.6, 2.1, -0.4), Vector3(0.1, 6.3, 0)][i]
-		g.rotation.y = [0.2, -0.25, 0.1][i]
-		n.add_child(g)
-		var wood := skin("hetre", 0.7, Vector3(1.2, 1.2, 1), Color("f3d3a4"))
-		_add(_box(Vector3.ONE * 4.2), wood, Vector3.ZERO, Vector3.ZERO, Vector3.ONE, g)
-		for r: Vector3 in [Vector3.ZERO, Vector3(0, PI / 2, 0), Vector3(0, -PI / 2, 0), Vector3(0, PI, 0), Vector3(-PI / 2, 0, 0)]:
-			var b := Basis.from_euler(r)
-			_add(_box(Vector3(3.5, 3.5, 0.1)), _mat(c, 0.5), b * Vector3(0, 0, 2.08), r, Vector3.ONE, g)
-			var l := Label3D.new()
-			l.text = letters[i]
-			l.font_size = 160
-			l.pixel_size = 0.019
-			l.outline_size = 0
-			l.modulate = Color("fff6e0") * Color(0.75, 0.75, 0.88)
-			l.shaded = false
-			l.transform = Transform3D(b, b * Vector3(0, 0, 2.15))
-			g.add_child(l)
+	for i in 3:
+		_prop("lettres", [Vector3(-2.7, 0, 0.3), Vector3(2.6, 0, -0.4), Vector3(0.1, 4.25, 0)][i], 4.3, [0.2, -0.25 - PI / 2, 0.1 + PI / 2 * (int(absf(p.x)) % 2)][i], n)
 
 func _crayon(p: Vector3, yaw: float, c: Color) -> void:
-	_shade(p, Vector2(4, 24), yaw)
-	var n := _group(p, yaw)
-	var along := Vector3(PI / 2, 0, 0)
-	_add(lathe([Vector2(0, -9), Vector2(0.8, -8.9), Vector2(0.8, 6)], 6), _mat(c, 0.4), Vector3.ZERO, along, Vector3.ONE, n)
-	_add(lathe([Vector2(0.8, 6), Vector2(0.25, 8.2)], 6), _mat(Color("e9c79a"), 0.9), Vector3.ZERO, along, Vector3.ONE, n)
-	_add(lathe([Vector2(0.27, 8.15), Vector2(0, 9.1)], 6), _mat(c, 0.4), Vector3.ZERO, along, Vector3.ONE, n)
+	_shade(p, Vector2(6, 22), yaw)
+	var m := Models.paintable("crayon", c, 1, Color("e0c020"))
+	m.set_shader_parameter("low", 0.52)
+	var n := _group(Vector3(p.x, 1.25, p.z), yaw)
+	_prop("crayon", Vector3(0, 0, -8), Vector3(6.4, 16, 6.8), 0.0, n, m).rotation = Vector3(PI / 2, 0, 0)
 
 func _marble(p: Vector3, r: float, c: Color) -> void:
 	_shade(p, Vector2.ONE * r * 3.0)

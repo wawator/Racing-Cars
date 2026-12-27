@@ -1,0 +1,25 @@
+[remap]
+
+importer="wavefront_obj"
+importer_version=1
+type="Mesh"
+uid="uid://dxxkota60j0sg"
+path="res://.godot/imported/pot.obj-038078ebd5e36aac16e46fcaede2efdd.mesh"
+
+[deps]
+
+files=["res://.godot/imported/pot.obj-038078ebd5e36aac16e46fcaede2efdd.mesh"]
+
+source_file="res://assets/objets/pot.obj"
+dest_files=["res://.godot/imported/pot.obj-038078ebd5e36aac16e46fcaede2efdd.mesh", "res://.godot/imported/pot.obj-038078ebd5e36aac16e46fcaede2efdd.mesh"]
+
+[params]
+
+generate_tangents=true
+generate_lods=true
+generate_shadow_mesh=true
+generate_lightmap_uv2=false
+generate_lightmap_uv2_texel_size=0.2
+scale_mesh=Vector3(1, 1, 1)
+offset_mesh=Vector3(0, 0, 0)
+force_disable_mesh_compression=false

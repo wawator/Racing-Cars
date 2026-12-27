@@ -11,7 +11,7 @@ var _list: Array[Car] = []
 var _back: MeshInstance3D
 var _cup: Node3D
 var _cloud: Node3D
-var _shine := Models.mat(Color("ffc42e"), 0.18, 0.25)
+var _shine := Models.paintable("coupe", Color("ffc42e"), 1, Color("c08a10"))
 var _paper: CPUParticles3D
 var _t := 0.0
 
@@ -54,12 +54,10 @@ void fragment(){ ALBEDO = texture(tex, UV).rgb; }
 	# coupe du vainqueur
 	_cup = Node3D.new()
 	add_child(_cup)
-	Models.part(_cup, Scenery.lathe([Vector2(0.55, 0), Vector2(0.55, 0.14), Vector2(0.16, 0.3), Vector2(0.13, 0.62), Vector2(0.42, 0.85), Vector2(0.66, 1.3), Vector2(0.72, 1.75), Vector2(0.78, 1.8), Vector2(0.68, 1.78), Vector2(0.4, 1.1), Vector2(0, 0.95)], 28), _shine, Vector3.ZERO)
-	for x: float in [-1.0, 1.0]:
-		var tor := TorusMesh.new()
-		tor.inner_radius = 0.24
-		tor.outer_radius = 0.36
-		Models.part(_cup, tor, _shine, Vector3(x * 0.74, 1.36, 0), Vector3.ONE, Vector3(PI / 2, 0, 0))
+	_shine.set_shader_parameter("above", 0.335)
+	_shine.set_shader_parameter("low", 0.0)
+	_shine.set_shader_parameter("glow", 0.18)
+	Models.part(_cup, Models.thing("coupe"), _shine, Vector3.ZERO, Vector3.ONE * 2.1)
 	# nuage du dernier
 	_cloud = Node3D.new()
 	add_child(_cloud)
@@ -121,8 +119,7 @@ void fragment(){ ALBEDO = texture(tex, UV).rgb; }
 ## « metal » : coupe du championnat (0 bronze, 1 argent, 2 or) ; -1 après une simple course.
 func open(l: Array[Car], metal := -1) -> void:
 	_cup.scale = Vector3.ONE * (1.0 if metal < 0 else 1.55)
-	_shine.albedo_color = Color(Cup.TINTS[2 if metal < 0 else metal])
-	_shine.emission = _shine.albedo_color
+	_shine.set_shader_parameter("tint", Color(Cup.TINTS[2 if metal < 0 else metal]))
 	on = true
 	visible = true
 	_t = 0.0

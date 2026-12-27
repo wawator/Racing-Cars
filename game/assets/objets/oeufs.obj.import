@@ -1,0 +1,25 @@
+[remap]
+
+importer="wavefront_obj"
+importer_version=1
+type="Mesh"
+uid="uid://duef3xhy17wx0"
+path="res://.godot/imported/oeufs.obj-8079e4a55e4768c29b15ed2c589b0007.mesh"
+
+[deps]
+
+files=["res://.godot/imported/oeufs.obj-8079e4a55e4768c29b15ed2c589b0007.mesh"]
+
+source_file="res://assets/objets/oeufs.obj"
+dest_files=["res://.godot/imported/oeufs.obj-8079e4a55e4768c29b15ed2c589b0007.mesh", "res://.godot/imported/oeufs.obj-8079e4a55e4768c29b15ed2c589b0007.mesh"]
+
+[params]
+
+generate_tangents=true
+generate_lods=true
+generate_shadow_mesh=true
+generate_lightmap_uv2=false
+generate_lightmap_uv2_texel_size=0.2
+scale_mesh=Vector3(1, 1, 1)
+offset_mesh=Vector3(0, 0, 0)
+force_disable_mesh_compression=false

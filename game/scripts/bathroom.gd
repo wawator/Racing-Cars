@@ -35,25 +35,25 @@ func build() -> void:
 	_duck(Vector3(-98.5, WATER, 2), 0.45, 1.2)
 	_boat(Vector3(-42, WATER, -42), 0.5)
 	# sur le carrelage
-	_bottle(Vector3(5, 0, -26), 3.3, 11.0, Color("1fb7a6"), Color("0f7f86"), "SHAMPOING")
-	_bottle(Vector3(4.6, 0, -15), 2.9, 9.0, Color("f06fa8"), Color.WHITE, "BAIN MOUSSANT")
+	_bottle(Vector3(5, 0, -26), 11.0, Color("1fb7a6"), 0.0)
+	_bottle(Vector3(4.6, 0, -15), 9.0, Color("f06fa8"), 0.0)
 	_soap(Vector3(34, 0, 28), 0.25, Color("f79ab8"))
 	_soap(Vector3(5, 0, 3), 1.2, Color("8fd3f0"))
 	_towels(Vector3(66, 0, -6))
 	_sponge(Vector3(67, 0, 16), 0.3)
 	_cup(Vector3(66, 0, -31))
 	_paste(Vector3(33.5, 0, -20), 0.05)
-	_jar(Vector3(34, 0, -40), Color("f4efe6"), Color("c9a24b"))
-	_jar(Vector3(33, 0, -1), Color("bfe6dd"), Color("f7f9fb"))
+	_jar(Vector3(34, 0, -40), Color("f0a0b8"))
+	_jar(Vector3(33, 0, -1), Color("8fd8cc"))
 	_paper(Vector3(102, 0, -8))
 	_paper(Vector3(103, 0, 14))
-	_bottle(Vector3(101, 0, -34), 3.4, 12.0, Color("ffc928"), Color("e5372f"), "GEL DOUCHE")
+	_bottle(Vector3(101, 0, -34), 12.0, Color("ffc928"), 0.0)
 	_sponge(Vector3(58, 0, 58), -0.2)
 	_soap(Vector3(12, 0, 58), -0.3, Color("c9a3f0"))
 	_towels(Vector3(-24, 0, 60))
-	_bottle(Vector3(-62, 0, 42), 3.0, 10.0, Color("2f86e0"), Color.WHITE, "SHAMPOING")
-	_paper(Vector3(-82, 0, 44))
-	_bottle(Vector3(32, 0, -66), 3.4, 12.0, Color("8a4fd0"), Color("ffd35a"), "GEL DOUCHE")
+	_bottle(Vector3(-73, 0, 46), 10.0, Color("2f86e0"), 0.0)
+	_paper(Vector3(-84, 0, 40))
+	_bottle(Vector3(32, 0, -66), 12.0, Color("8a4fd0"), 0.0)
 	_bubbles()
 
 func _process(dt: float) -> void:
@@ -143,18 +143,15 @@ void fragment(){
 		_add(Models.cyl(), china, Vector3(0, 0.42, 0), Vector3(PI / 2, 0, 0), Vector3(3.8, l + 0.6, 1.5), n)
 		for f: float in [-0.5, 0.5]:
 			_add(Models.ball(), china, Vector3(0, 0.42, f * (l + 0.6)), Vector3.ZERO, Vector3(3.8, 1.5, 3.0), n)
-	# robinet, au bord extérieur
-	var steel := _mat(Color("dfe7ec"), 0.12, 0.35)
-	var tap := _group(Vector3(-55, 0.6, e.y + 5.0), PI)
-	_shade(Vector3(-55, 0, e.y + 5.0), Vector2(18, 9))
-	_add(lathe([Vector2(1.9, 0), Vector2(1.7, 0.6), Vector2(1.1, 1.0), Vector2(1.0, 6.0), Vector2(0, 6.4)], 24), steel, Vector3.ZERO, Vector3.ZERO, Vector3.ONE, tap)
-	Models.bar(tap, steel, Vector3(0, 5.6, 0), Vector3(0, 7.0, 4.4), 0.85)
-	Models.bar(tap, steel, Vector3(0, 7.1, 4.2), Vector3(0, 5.2, 6.4), 0.75)
-	for x: float in [-5.2, 5.2]:
-		_add(lathe([Vector2(1.5, 0), Vector2(1.3, 0.5), Vector2(0.7, 1.0), Vector2(0.7, 2.4), Vector2(0, 2.6)], 20), steel, Vector3(x, 0, 0), Vector3.ZERO, Vector3.ONE, tap)
-		for r: float in [0.4, 0.4 + PI / 2]:
-			_add(Models.rounded(), steel, Vector3(x, 2.7, 0), Vector3(0, r, 0), Vector3(3.8, 0.7, 0.8), tap)
-		_add(Models.cyl(), _mat(Color("e5372f") if x > 0 else Color("2f7fe0"), 0.3), Vector3(x, 3.1, 0), Vector3.ZERO, Vector3(1.0, 0.2, 1.0), tap)
+	# robinet, fixé à son muret, au bord extérieur
+	var tap := _group(Vector3(-61, 0, e.y + 6.0), PI)
+	_shade(Vector3(-61, 0, e.y + 7.0), Vector2(20, 11))
+	var steel := _mat(Color("c3cad0"), 0.2, 0.25)
+	for x: float in [-4.5, 4.5]:
+		_add(lathe([Vector2(1.9, 0), Vector2(1.8, 0.4), Vector2(1.0, 0.8), Vector2(0.8, 1.3), Vector2(0.8, 7.1)], 20), steel, Vector3(x, 0, -3.6), Vector3.ZERO, Vector3.ONE, tap)
+		_add(Models.ball(), steel, Vector3(x, 7.1, -3.6), Vector3.ZERO, Vector3.ONE * 2.1, tap)
+		_add(Models.cyl(), steel, Vector3(x, 7.1, -2.4), Vector3(PI / 2, 0, 0), Vector3(1.7, 2.4, 1.7), tap)
+	_prop("robinet", Vector3(0, 2.4, 2.0), 13.0, 0.0, tap)
 
 func _soapy(c: Vector2, r: float) -> void:
 	_flat(shader("""
@@ -197,18 +194,7 @@ func _roll(i: int) -> void:
 func _duck(p: Vector3, s: float, yaw: float) -> void:
 	var n := _group(p, yaw)
 	n.scale = Vector3.ONE * s
-	var y := _mat(Color("ffc81a"), 0.22)
-	var o := _mat(Color("ff7a1c"), 0.3)
-	_add(Models.ball(), y, Vector3(0, 1.9, -0.3), Vector3.ZERO, Vector3(8.6, 6.8, 11.5), n)
-	_add(Models.ball(), y, Vector3(0, 4.1, -5.1), Vector3(0.7, 0, 0), Vector3(3.6, 1.8, 4.4), n)
-	_add(Models.ball(), y, Vector3(0, 7.2, 2.7), Vector3.ZERO, Vector3(6.4, 6.0, 6.2), n)
-	for x: float in [-1.0, 1.0]:
-		_add(Models.ball(), _mat(Color("f7b80e"), 0.25), Vector3(x * 4.0, 2.7, -0.9), Vector3(0.25, x * -0.12, 0), Vector3(1.5, 3.6, 6.4), n)
-		_add(Models.ball(), _mat(Color.WHITE, 0.15), Vector3(x * 1.6, 8.1, 5.05), Vector3(0, x * 0.4, 0), Vector3(1.6, 1.9, 0.9), n)
-		_add(Models.ball(), _mat(Color("15161b"), 0.08), Vector3(x * 1.65, 8.1, 5.4), Vector3(0, x * 0.4, 0), Vector3(0.95, 1.25, 0.6), n)
-		_add(Models.ball(), _mat(Color.WHITE, 0.1), Vector3(x * 1.45, 8.45, 5.68), Vector3.ZERO, Vector3.ONE * 0.36, n)
-	_add(Models.ball(), o, Vector3(0, 6.9, 6.2), Vector3(-0.12, 0, 0), Vector3(3.3, 0.95, 3.0), n)
-	_add(Models.ball(), o, Vector3(0, 6.4, 5.9), Vector3(0.14, 0, 0), Vector3(2.5, 0.7, 2.3), n)
+	_prop("canard", Vector3(0, -1.5, 0), 12.5, 0.0, n)
 	_floating.append([n, p, p.x])
 	# collier de mousse autour du canard
 	var ring := _add(_quad(Vector2(17, 19) * s), shader("""
@@ -227,153 +213,49 @@ void fragment(){
 
 func _boat(p: Vector3, yaw: float) -> void:
 	var n := _group(p, yaw)
-	var red := _mat(Color("e5372f"), 0.3)
-	var white := _mat(Color("f7f9fb"), 0.3)
-	_add(Models.ball(), red, Vector3(0, 1.0, 0), Vector3.ZERO, Vector3(6.4, 4.0, 12.5), n)
-	_add(Models.ball(), white, Vector3(0, 1.75, 0), Vector3.ZERO, Vector3(6.7, 1.7, 12.8), n)
-	_add(Models.rounded(), _mat(Color("ffc21f"), 0.35), Vector3(0, 3.6, -1.0), Vector3.ZERO, Vector3(3.6, 2.8, 4.4), n)
-	_add(Models.cyl(), red, Vector3(0, 6.0, -1.6), Vector3.ZERO, Vector3(1.8, 2.8, 1.8), n)
-	_add(Models.cyl(), white, Vector3(0, 6.6, -1.6), Vector3.ZERO, Vector3(1.86, 0.7, 1.86), n)
-	for x: float in [-1.0, 1.0]:
-		_add(Models.cyl(), _mat(Color("2f7fe0"), 0.2), Vector3(x * 1.75, 3.8, -0.9), Vector3(0, 0, PI / 2), Vector3(1.3, 0.3, 1.3), n)
+	_prop("bateau", Vector3(0, -1.0, 0), 14.0, PI / 2, n)
 	_floating.append([n, p, 1.0])
 
-func _bottle(p: Vector3, r: float, h: float, c: Color, cap: Color, name: String) -> void:
-	_shade(p, Vector2.ONE * r * 3.2)
-	var n := _group(p, 0.0)
-	_add(lathe([Vector2(0, 0), Vector2(0.9, 0), Vector2(1.0, 0.12), Vector2(1.0, h / r * 0.72), Vector2(0.92, h / r * 0.82), Vector2(0.62, h / r * 0.9), Vector2(0.42, h / r * 0.93)], 32), _mat(c, 0.15), Vector3.ZERO, Vector3.ZERO, Vector3.ONE * r, n)
-	_add(lathe([Vector2(0.5, 0), Vector2(0.52, 0.05), Vector2(0.5, 0.72), Vector2(0.44, 0.8), Vector2(0, 0.82)], 26), _mat(cap, 0.25), Vector3(0, h * 0.92, 0), Vector3.ZERO, Vector3.ONE * r, n)
-	# étiquette ronde, avec des bulles
-	_add(lathe([Vector2(1.012, 0), Vector2(1.012, h / r * 0.45)], 32), shader("""
-render_mode diffuse_lambert;
-uniform vec4 c : source_color;
-void fragment(){
-	vec2 p = vec2(fract(UV.x * 2.0) - 0.5, UV.y - 0.5) * vec2(2.4, 1.0);
-	vec3 col = mix(c.rgb, vec3(1.0), 0.12);
-	float d = length(p);
-	col = mix(col, vec3(0.97), 1.0 - smoothstep(0.42, 0.44, d));
-	for (int i = 0; i < 6; i++){
-		float f = float(i);
-		vec2 q = vec2(sin(f * 2.4) * 0.20, cos(f * 1.7) * 0.22 + 0.06);
-		float r = 0.045 + 0.03 * fract(f * 0.37), e = length(p - q);
-		col = mix(col, c.rgb * 1.1, smoothstep(r + 0.012, r, e) * 0.75);
-		col = mix(col, vec3(1.0), smoothstep(r * 0.4, r * 0.25, length(p - q + r * 0.35)));
-	}
-	ALBEDO = col;
-	ROUGHNESS = 0.3;
-}
-""", {"c": c}), Vector3(0, h * 0.17, 0), Vector3.ZERO, Vector3.ONE * r, n)
-	var l := Label3D.new()
-	l.text = name
-	l.font_size = 96
-	l.pixel_size = r * 1.35 / 96.0 / maxf(name.length() * 0.62, 5.0)
-	l.modulate = c.darkened(0.55)
-	l.outline_size = 0
-	l.shaded = false
-	l.position = Vector3(0, h * 0.17 + h * 0.07, r * 1.04)
-	n.add_child(l)
+func _bottle(p: Vector3, h: float, c: Color, yaw := 0.0) -> void:
+	_shade(p, Vector2(0.95, 0.75) * h, yaw)
+	_prop("flacon", p, h * 1.2, yaw, null, Models.paintable("flacon", c, 1, Color("1f9c92")))
 
 func _soap(p: Vector3, yaw: float, c: Color) -> void:
 	_shade(p, Vector2(15, 11), yaw)
 	var n := _group(p, yaw)
-	_add(Models.rounded(), _mat(c, 0.12), Vector3(0, 1.6, 0), Vector3.ZERO, Vector3(9.4, 3.2, 6.0), n)
-	_add(Models.rounded(), _mat(c.lightened(0.25), 0.12), Vector3(0, 3.05, 0), Vector3.ZERO, Vector3(6.4, 0.55, 3.4), n)
-	_add(Models.rounded(), _mat(c.darkened(0.06), 0.12), Vector3(0, 3.12, 0), Vector3.ZERO, Vector3(5.6, 0.55, 2.7), n)
+	_prop("savon", Vector3.ZERO, 10.0, PI / 2, n, Models.paintable("savon", c, 1, Color("f48fa0")))
 	var b := _mat(Color(1, 1, 1, 0.75), 0.05)
 	b.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	for k in 9:
 		_add(Models.ball(), b, Vector3(sin(k * 2.1) * 4.7, 0.5 + 2.6 * (k % 3) / 2.0, cos(k * 1.7) * 2.7), Vector3.ZERO, Vector3.ONE * (0.6 + 0.5 * (k % 4) / 3.0), n)
 
 func _towels(p: Vector3) -> void:
-	_shade(p, Vector2(20, 20))
-	var n := _group(p)
-	var roll := lathe([Vector2(0, -6.6), Vector2(3.0, -6.6), Vector2(3.4, -6.2), Vector2(3.4, 6.2), Vector2(3.0, 6.6), Vector2(0, 6.6)], 28)
-	for r: Array in [[Vector3(-3.5, 3.3, 0), Color("f3f1ea")], [Vector3(3.5, 3.3, 0), Color("ff9fbf")], [Vector3(0, 9.0, 0), Color("6fc3d6")]]:
-		_add(roll, shader("""
-render_mode diffuse_lambert;
-uniform vec4 c : source_color;
-varying vec3 v;
-void vertex(){ v = VERTEX; }
-void fragment(){
-	float r = length(v.xz), a = atan(v.x, v.z) / 6.2832;
-	float cap = step(6.4, abs(v.y));
-	float spiral = smoothstep(0.35, 0.5, abs(fract(r * 1.3 - a) - 0.5));
-	float loops = 0.9 + 0.1 * sin(v.y * 22.0) * sin(a * 190.0);
-	float band = step(4.2, abs(v.y)) * step(abs(v.y), 5.0) * (1.0 - cap);
-	ALBEDO = c.rgb * loops * mix(1.0, 0.6, cap * spiral) * mix(1.0, 0.82, band);
-	ROUGHNESS = 1.0;
-	SPECULAR = 0.0;
-}
-""", {"c": r[1]}), r[0], Vector3(PI / 2, 0, 0), Vector3.ONE, n)
+	_shade(p, Vector2(20, 19))
+	_prop("serviettes", p, 14.0, 0.15)
 
 func _sponge(p: Vector3, yaw: float) -> void:
 	_shade(p, Vector2(19, 14), yaw)
-	var n := _group(p, yaw)
-	var m := skin("eponge", 1.0)
-	m.uv1_triplanar = true
-	m.uv1_scale = Vector3.ONE * 0.7
-	_add(Models.rounded(), m, Vector3(0, 1.9, 0), Vector3.ZERO, Vector3(12.5, 3.8, 8.0), n)
-	_add(Models.rounded(), _mat(Color("2fae6e"), 1.0), Vector3(0, 4.1, 0), Vector3.ZERO, Vector3(12.4, 0.9, 7.9), n)
+	_prop("eponge", p, 13.0, yaw + PI / 2)
 
 ## Gobelet rayé et deux grandes brosses à dents.
 func _cup(p: Vector3) -> void:
 	_shade(p, Vector2(12, 12))
 	var n := _group(p)
-	_add(lathe([Vector2(3.0, 0), Vector2(3.3, 0.3), Vector2(3.9, 7.6), Vector2(4.05, 7.7), Vector2(3.9, 7.8), Vector2(3.6, 7.6), Vector2(3.4, 5.0)], 36), shader("""
-render_mode diffuse_lambert, cull_disabled;
-void fragment(){
-	float s = smoothstep(0.47, 0.5, abs(fract(UV.x * 9.0) - 0.5) + 0.22);
-	ALBEDO = mix(vec3(0.95, 0.95, 0.93), vec3(0.10, 0.50, 0.62), s);
-	ROUGHNESS = 0.15;
-}
-"""), Vector3.ZERO, Vector3.ZERO, Vector3.ONE, n)
-	var parts := Track.toothbrush()
-	for b: Array in [[Vector3(1.4, 7.6, 0.4), Vector3(-PI / 2 + 0.1, 0.4, -0.35), Color("ff7fb0")], [Vector3(-1.3, 7.8, -0.4), Vector3(-PI / 2 - 0.12, 2.6, 0.3), Color("37c0a8")]]:
-		_add(parts[0], _mat(b[2], 0.25), b[0], b[1], Vector3.ONE * 3.0, n)
-		_add(parts[1], _mat(Color("f7f9fb"), 0.8), b[0], b[1], Vector3.ONE * 3.0, n)
+	_prop("gobelet", Vector3.ZERO, 8.6, 0.0, n)
+	for b: Array in [[Vector3(1.2, 7.6, 0.4), Vector3(PI / 2 - 0.12, 0.4, -0.3), Color("ff7fb0")], [Vector3(-1.2, 7.8, -0.4), Vector3(PI / 2 - 0.1, 2.6, 0.28), Color("37c0a8")]]:
+		_prop("brosse", b[0], 13.0, 0.0, n, Models.paintable("brosse", b[2], 1, Color("1c9ab8"))).rotation = b[1]
 
 func _paste(p: Vector3, yaw: float) -> void:
 	_shade(p, Vector2(10, 23), yaw)
-	var n := _group(p, yaw)
-	var st := SurfaceTool.new()
-	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	# du bouchon rond au bout plat
-	var rings := [[-6.0, 1.5, 1.5], [-5.4, 2.3, 2.0], [-2.0, 2.7, 1.8], [3.0, 3.0, 1.1], [8.5, 3.2, 0.2]]
-	for i in rings.size() - 1:
-		for k in 24:
-			for c: Array in [[i, k], [i + 1, k], [i + 1, k + 1], [i, k], [i + 1, k + 1], [i, k + 1]]:
-				var a: float = TAU * c[1] / 24.0
-				var g: Array = rings[c[0]]
-				st.set_uv(Vector2(c[1] / 24.0, c[0] / 4.0))
-				st.add_vertex(Vector3(cos(a) * g[1], 2.0 + sin(a) * g[2] - (2.0 - g[2]) * 0.8, g[0]))
-	st.index()
-	st.generate_normals()
-	_add(st.commit(), shader("""
-render_mode diffuse_lambert, cull_disabled;
-varying vec3 v;
-void vertex(){ v = VERTEX; }
-void fragment(){
-	float w = sin(v.z * 0.7) * 0.7;
-	vec3 c = vec3(0.94, 0.96, 0.98);
-	c = mix(c, vec3(0.05, 0.42, 0.78), step(abs(v.x - w), 0.9));
-	c = mix(c, vec3(0.88, 0.12, 0.12), step(abs(v.x - w - 1.25), 0.3));
-	c = mix(c, vec3(0.75, 0.78, 0.82), step(7.6, v.z));
-	ALBEDO = c;
-	ROUGHNESS = 0.2;
-}
-"""), Vector3.ZERO, Vector3.ZERO, Vector3.ONE, n)
-	_add(lathe([Vector2(1.3, 0), Vector2(1.45, 0.1), Vector2(1.2, 2.4), Vector2(0, 2.5)], 14), _mat(Color("f7f9fb"), 0.3), Vector3(0, 1.62, -5.9), Vector3(-PI / 2, 0, 0), Vector3.ONE, n)
+	_prop("dentifrice", p, 16.0, yaw + PI)
 
-func _jar(p: Vector3, c: Color, lid: Color) -> void:
+func _jar(p: Vector3, c: Color) -> void:
 	_shade(p, Vector2(13, 13))
-	_add(lathe([Vector2(3.6, 0), Vector2(3.9, 0.3), Vector2(3.9, 3.0), Vector2(3.6, 3.3)], 34), _mat(c, 0.12), p)
-	_add(lathe([Vector2(4.0, 0), Vector2(4.05, 0.1), Vector2(4.05, 1.5), Vector2(3.8, 1.75), Vector2(0, 1.8)], 34), _mat(lid, 0.2), p + Vector3(0, 3.2, 0))
+	_prop("creme", p, 8.6, 0.0, null, Models.paintable("creme", c, 1, Color("e88fae")))
 
 func _paper(p: Vector3) -> void:
 	_shade(p, Vector2(17, 17))
-	var card := _mat(Color("b98f5e"), 1.0)
-	_add(lathe([Vector2(2.0, 0), Vector2(5.2, 0), Vector2(5.3, 0.15), Vector2(5.3, 9.6), Vector2(5.1, 9.8), Vector2(2.0, 9.8)], 40), skin("papier", 1.0, Vector3(6, 5, 1)), p)
-	_add(lathe([Vector2(2.0, 9.9), Vector2(1.8, 9.9), Vector2(1.8, 1.0), Vector2(0, 1.0)], 24), card, p)
+	_prop("papier", p, 11.6, p.x)
 
 ## Bulles de savon qui montent doucement.
 func _bubbles() -> void:

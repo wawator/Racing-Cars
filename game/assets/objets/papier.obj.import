@@ -1,0 +1,25 @@
+[remap]
+
+importer="wavefront_obj"
+importer_version=1
+type="Mesh"
+uid="uid://dppt57wydstl7"
+path="res://.godot/imported/papier.obj-4255e61d2aac85df708aa3f971eaef57.mesh"
+
+[deps]
+
+files=["res://.godot/imported/papier.obj-4255e61d2aac85df708aa3f971eaef57.mesh"]
+
+source_file="res://assets/objets/papier.obj"
+dest_files=["res://.godot/imported/papier.obj-4255e61d2aac85df708aa3f971eaef57.mesh", "res://.godot/imported/papier.obj-4255e61d2aac85df708aa3f971eaef57.mesh"]
+
+[params]
+
+generate_tangents=true
+generate_lods=true
+generate_shadow_mesh=true
+generate_lightmap_uv2=false
+generate_lightmap_uv2_texel_size=0.2
+scale_mesh=Vector3(1, 1, 1)
+offset_mesh=Vector3(0, 0, 0)
+force_disable_mesh_compression=false

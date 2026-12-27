@@ -1,6 +1,6 @@
 # Brief : jeu de petites voitures (v1.2)
 
-Statut : **prototype 0.16 (championnat) à tester** (voir `game/`).
+Statut : **prototype 0.17 (objets, pilote et bords de piste refaits avec Higgsfield) à tester** (voir `game/`).
 ✅ = décidé par toi · 💡 = proposition à valider
 
 ## En une phrase
@@ -72,7 +72,8 @@ Citadine et muscle car redessinées pour s'éloigner des modèles réels.
 ## Graphismes définitifs
 - ✅ Les voitures et les décors actuels sont provisoires : tout sera refait
 - ✅ Méthode : Higgsfield (modèle Meshy 7, 38 crédits par voiture) crée la voiture 3D à partir d'une image ; notre outil sépare les roues et la galerie et prépare la peinture. Tripo et Hunyuan échouent (temps dépassé)
-- ✅ Les quatre voitures, le premier circuit et la cuisine sont faits, à valider ; restent le pilote et d'autres circuits
+- ✅ Les quatre voitures, le premier circuit et la cuisine sont faits, à valider 
+- ✅ (fait en 0.17) Pilote, chapeaux, bords de piste et objets des quatre circuits : planche d'images à 0,75 crédit, puis `sam_3_3d` à 1 crédit par objet en nommant l'objet voulu ; `game/tools/objets.py` allège et prépare le modèle
 - ✅ Version PC Linux pour le portable de l'enfant (ASUS X200CA), aussi pour essayer le Wi-Fi à deux avec le téléphone
 - 💡 Le tracé des pistes reste construit dans le jeu, habillé de belles matières
 - 💡 Commencer par une seule voiture, la valider sur le téléphone, puis faire le reste

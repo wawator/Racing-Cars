@@ -132,72 +132,66 @@ static func bar(parent: Node3D, m: Material, a: Vector3, b: Vector3, r := 0.05) 
 	var x := y.cross(Vector3.FORWARD if absf(y.z) < 0.9 else Vector3.RIGHT).normalized()
 	mi.basis = Basis(x * r * 2, d, x.cross(y) * r * 2)
 
+# ---------------------------------------------------------------- objets Higgsfield
+
+const DULL := {"torchon": 0.95, "serviettes": 0.95, "ours": 0.95, "chausson": 0.95, "eponge": 0.95, "papier": 0.95, "pain": 0.8, "cloture": 0.9,
+	"cailloux": 0.9, "chateau": 0.95, "pates": 0.7, "cuillere": 0.7, "livres": 0.7, "pot": 0.8, "oeufs": 0.9, "biscuit": 0.85, "cereales": 0.6, "farine": 0.9}
+static var _looks := {}
+
+## Forme préparée par tools/objets.py : posée à y = 0, plus grande dimension 1.
+static func thing(n: String) -> Mesh:
+	return load("res://assets/objets/%s.obj" % n)
+
+## Matière d'origine, partagée par tous les exemplaires.
+static func look(n: String) -> ShaderMaterial:
+	if not _looks.has(n):
+		_looks[n] = paintable(n, Color.WHITE, 0, Color.WHITE)
+	return _looks[n]
+
+## Matière recolorée : « key » est la couleur d'origine à remplacer.
+static func paintable(n: String, c: Color, mode := 1, key := Color.WHITE) -> ShaderMaterial:
+	var m := ShaderMaterial.new()
+	m.shader = preload("res://scripts/objet.gdshader")
+	m.set_shader_parameter("tex", load("res://assets/objets/%s.png" % n))
+	m.set_shader_parameter("rough", DULL.get(n, 0.4))
+	m.set_shader_parameter("mode", mode)
+	m.set_shader_parameter("tint", c)
+	m.set_shader_parameter("key", key)
+	return m
+
 ## Petit pilote : combinaison blanche, gros casque, visière noire.
-static func pilot(body: Node3D, p: Vector3, helmet: Color, s := 1.0, wear := 0) -> void:
-	var white := mat(Color("f4f4f0"), 0.6)
-	part(body, ball(), white, p, Vector3(0.46, 0.5, 0.4) * s)
-	part(body, ball(), mat(helmet, 0.2), p + Vector3(0, 0.42, 0) * s, Vector3.ONE * 0.56 * s)
-	part(body, ball(), mat(Color("0c0d12"), 0.08), p + Vector3(0, 0.42, 0.07) * s, Vector3(0.5, 0.26, 0.5) * s)
+static func pilot(body: Node3D, p: Vector3, helmet: Color, s := 1.0, wear := 0, cut := -1.0) -> void:
+	var n := Node3D.new()
+	n.position = p + Vector3(0, -0.32, 0) * s
+	n.scale = Vector3.ONE * s * 1.16
+	body.add_child(n)
+	var m := paintable("pilote", helmet, 2, Color.WHITE)
+	m.set_shader_parameter("above", 0.5)
+	m.set_shader_parameter("cut", cut)
+	part(n, thing("pilote"), m, Vector3.ZERO)
 	if wear > 0:
-		_hat(body, p + Vector3(0, 0.58, 0) * s, wear, s * 1.2)
-	else:
-		part(body, rounded(), white, p + Vector3(0, 0.66, -0.02) * s, Vector3(0.1, 0.1, 0.42) * s)
-	for x: float in [-1.0, 1.0]:
-		part(body, ball(), white, p + Vector3(x * 0.24, 0.05, 0.2) * s, Vector3(0.16, 0.16, 0.42) * s)
+		_hat(body, n, wear)
 
 ## Chapeaux de la boutique ; `p` est le haut du casque.
-static func _hat(body: Node3D, p: Vector3, i: int, s: float) -> void:
+static func _hat(body: Node3D, pilot_n: Node3D, i: int) -> void:
+	var name: String = ["", "casquette", "couronne", "haut", "viking", "helice", "fete"][i]
+	# taille, hauteur du bord, recul, inclinaison
+	var k: Array = [[], [0.94, 0.70, 0.05, -0.10], [0.62, 0.84, -0.09, -0.12], [0.80, 0.85, -0.09, -0.14], [0.86, 0.73, -0.10, -0.10], [0.70, 0.77, -0.09, -0.12], [0.62, 0.88, -0.09, -0.14]][i]
 	var n := Node3D.new()
-	n.position = p
-	n.scale = Vector3.ONE * s
-	n.rotation.x = -0.12
-	body.add_child(n)
-	var red := mat(Color("e02b2b"), 0.6)
-	var gold := mat(Color("ffbe2b"), 0.2, 0.15)
-	match i:
-		1:
-			part(n, ball(), red, Vector3(0, 0.0, -0.02), Vector3(0.58, 0.48, 0.6))
-			part(n, ball(), red, Vector3(0, 0.03, 0.34), Vector3(0.5, 0.08, 0.5), Vector3(0.15, 0, 0))
-			part(n, ball(), red, Vector3(0, 0.24, -0.02), Vector3.ONE * 0.07)
-		2:
-			part(n, Scenery.lathe([Vector2(0.25, 0), Vector2(0.28, 0.0), Vector2(0.3, 0.17), Vector2(0.27, 0.17)], 24), gold, Vector3(0, -0.02, 0))
-			part(n, ball(), mat(Color("a3152a"), 0.9), Vector3(0, 0.08, 0), Vector3(0.52, 0.24, 0.52))
-			var tip := Scenery.lathe([Vector2(0.085, 0), Vector2(0, 0.24)], 8)
-			for k in 7:
-				var q := Vector3(0, 0, 0.28).rotated(Vector3.UP, TAU * k / 7)
-				part(n, tip, gold, q + Vector3(0, 0.12, 0))
-				part(n, ball(), red if k % 2 else gold, q * 1.02 + Vector3(0, 0.37, 0), Vector3.ONE * 0.08)
-		3:
-			var black := mat(Color("1d1e26"), 0.35)
-			part(n, cyl(), black, Vector3(0, 0.05, 0), Vector3(0.8, 0.05, 0.8))
-			part(n, Scenery.lathe([Vector2(0.24, 0), Vector2(0.23, 0.2), Vector2(0.28, 0.48), Vector2(0, 0.49)], 24), black, Vector3(0, 0.06, 0))
-			part(n, cyl(), mat(Color("8a3fd0"), 0.5), Vector3(0, 0.13, 0), Vector3(0.5, 0.11, 0.5))
-		4:
-			var steel := mat(Color("aeb7c4"), 0.25)
-			part(n, ball(), steel, Vector3(0, -0.02, 0), Vector3(0.64, 0.56, 0.64))
-			part(n, rounded(), mat(Color("6d7685"), 0.3), Vector3(0, 0.02, 0), Vector3(0.08, 0.52, 0.67))
-			for x: float in [-1.0, 1.0]:
-				bar(n, mat(Color("f3e3bd"), 0.4), Vector3(x * 0.28, 0.05, 0), Vector3(x * 0.46, 0.13, 0), 0.085)
-				bar(n, mat(Color("f3e3bd"), 0.4), Vector3(x * 0.45, 0.11, 0), Vector3(x * 0.53, 0.3, 0), 0.066)
-				bar(n, mat(Color("e2c98f"), 0.4), Vector3(x * 0.53, 0.28, 0), Vector3(x * 0.49, 0.46, 0), 0.036)
-		5:
-			for k in 3:
-				# trois couleurs, en quartiers
-				part(n, ball(), mat([Color("2f86e0"), Color("ffc21f"), Color("e02b2b")][k], 0.6), Vector3([-0.04, 0.0, 0.04][k], [0.0, 0.012, 0.0][k], 0), Vector3([0.54, 0.26, 0.54][k], 0.5, 0.61))
-			bar(n, gold, Vector3(0, 0.22, 0), Vector3(0, 0.4, 0), 0.025)
-			var h := Node3D.new()
-			h.position.y = 0.4
-			n.add_child(h)
-			for x: float in [-1.0, 1.0]:
-				part(h, ball(), red, Vector3(x * 0.22, 0, 0), Vector3(0.42, 0.035, 0.13), Vector3(x * 0.3, 0, 0))
-			body.set_meta("helice", h)
-		6:
-			var pink := mat(Color("ff5fa8"), 0.5)
-			var yellow := mat(Color("ffd23a"), 0.5)
-			for k in 5:
-				var a := 0.27 * (1.0 - k / 5.0)
-				part(n, Scenery.lathe([Vector2(a, 0), Vector2(a - 0.054, 0.13)], 20), yellow if k % 2 else pink, Vector3(0, 0.04 + k * 0.13, 0))
-			part(n, ball(), mat(Color.WHITE, 0.9), Vector3(0, 0.71, 0), Vector3.ONE * 0.18)
+	n.position = Vector3(0, k[1], k[2])
+	n.rotation.x = k[3]
+	n.scale = Vector3.ONE * k[0]
+	pilot_n.add_child(n)
+	part(n, thing(name), look(name), Vector3.ZERO)
+	if i == 5:
+		# l'hélice tourne avec la vitesse
+		var h := Node3D.new()
+		h.position.y = 0.80
+		n.add_child(h)
+		for x: float in [-1.0, 1.0]:
+			part(h, ball(), mat(Color("e02b2b"), 0.35), Vector3(x * 0.27, 0, 0), Vector3(0.52, 0.045, 0.17), Vector3(x * 0.35, 0, 0))
+		part(h, ball(), mat(Color("ffc21f"), 0.3), Vector3.ZERO, Vector3.ONE * 0.12)
+		body.set_meta("helice", h)
 
 static func build(l: Dictionary, body: Node3D) -> Array:
 	var paint := mat(paint_of(l), 0.28)
@@ -297,7 +291,7 @@ static func wheel(hub: Node3D, r: float, w: float, l: Dictionary) -> void:
 ## Toit ouvrant : le pilote dépasse, visible depuis la caméra de course.
 static func _sunroof(b: Node3D, l: Dictionary, p: Vector3) -> void:
 	part(b, cyl(), mat(Color("15161b"), 0.8), p, Vector3(0.74, 0.06, 0.74))
-	pilot(b, p - Vector3(0, 0.08, 0), helmet_of(l), 0.92, l.hat)
+	pilot(b, p - Vector3(0, 0.08, 0), helmet_of(l), 0.92, l.hat, 0.45)
 
 ## Voitures fabriquées avec Higgsfield, découpées par tools/decouper.py, et leur peinture d'origine.
 const SCULPTED := {

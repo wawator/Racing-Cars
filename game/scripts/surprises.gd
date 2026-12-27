@@ -17,7 +17,6 @@ var _serial := 0
 var _clock := 0.0
 var _hidden := 0.0               # temps de ketchup restant sur l'écran
 static var _box_mesh: ArrayMesh
-static var _peel_mesh: ArrayMesh
 
 func _ready() -> void:
 	splat = Control.new()
@@ -213,7 +212,7 @@ func _open(k: int) -> void:
 
 func _lay(k: String, p: Vector2, c: Car) -> void:
 	_drop(k)
-	var n := Models.part(self, _peel(), Models.mat(Color("ffd21f"), 0.45), Vector3(p.x, 0.16, p.y), Vector3.ONE, Vector3(0, p.x, 0))
+	var n := Models.part(self, Models.thing("banane"), Models.look("banane"), Vector3(p.x, 0.06, p.y), Vector3.ONE * 2.3, Vector3(0, p.x, 0))
 	peels[k] = {"pos": p, "node": n, "age": 0.0, "car": c}
 
 func _drop(k: String) -> void:
@@ -241,20 +240,3 @@ static func _box() -> ArrayMesh:
 			st.append_from(q, 0, Transform3D(b, b.z * 0.85))
 		_box_mesh = st.commit()
 	return _box_mesh
-
-## Peau de banane : quatre pans retombants autour d'un bout dressé.
-static func _peel() -> ArrayMesh:
-	if _peel_mesh == null:
-		var st := SurfaceTool.new()
-		st.begin(Mesh.PRIMITIVE_TRIANGLES)
-		var leaf := SphereMesh.new()
-		leaf.radius = 0.5
-		leaf.height = 1.0
-		leaf.radial_segments = 10
-		leaf.rings = 5
-		for k in 4:
-			var b := Basis(Vector3.UP, k * TAU / 4 + 0.4) * Basis(Vector3.RIGHT, 0.28)
-			st.append_from(leaf, 0, Transform3D(b.scaled_local(Vector3(0.55, 0.14, 1.35)), b * Vector3(0, 0.12, 0.62)))
-		st.append_from(leaf, 0, Transform3D(Basis(Vector3.BACK, 0.25).scaled_local(Vector3(0.34, 1.1, 0.34)), Vector3(0, 0.55, 0)))
-		_peel_mesh = st.commit()
-	return _peel_mesh

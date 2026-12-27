@@ -1,0 +1,25 @@
+[remap]
+
+importer="wavefront_obj"
+importer_version=1
+type="Mesh"
+uid="uid://mw1b8er06vo4"
+path="res://.godot/imported/truelle.obj-88d20da0d818f1acf378ce9eb2f0d1ac.mesh"
+
+[deps]
+
+files=["res://.godot/imported/truelle.obj-88d20da0d818f1acf378ce9eb2f0d1ac.mesh"]
+
+source_file="res://assets/objets/truelle.obj"
+dest_files=["res://.godot/imported/truelle.obj-88d20da0d818f1acf378ce9eb2f0d1ac.mesh", "res://.godot/imported/truelle.obj-88d20da0d818f1acf378ce9eb2f0d1ac.mesh"]
+
+[params]
+
+generate_tangents=true
+generate_lods=true
+generate_shadow_mesh=true
+generate_lightmap_uv2=false
+generate_lightmap_uv2_texel_size=0.2
+scale_mesh=Vector3(1, 1, 1)
+offset_mesh=Vector3(0, 0, 0)
+force_disable_mesh_compression=false
