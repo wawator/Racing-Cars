@@ -61,9 +61,7 @@ void fragment(){ ALBEDO = texture(tex, UV).rgb; }
 	# nuage du dernier
 	_cloud = Node3D.new()
 	add_child(_cloud)
-	var grey := Models.mat(Color("8e95a8"), 1.0)
-	for c: Array in [[-0.7, 0.0, 1.1], [0.0, 0.25, 1.5], [0.75, 0.0, 1.15], [0.1, -0.1, 1.3]]:
-		Models.part(_cloud, Models.ball(), grey, Vector3(c[0], c[1], 0), Vector3.ONE * c[2])
+	Models.part(_cloud, Models.thing("nuage"), Models.look("nuage"), Vector3(0, -0.95, 0), Vector3.ONE * 2.7)
 	var rain := CPUParticles3D.new()
 	var drop := SphereMesh.new()
 	drop.radius = 0.04

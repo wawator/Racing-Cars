@@ -11,6 +11,7 @@ uniform float above = -1.0;    // seulement au-dessus de cette hauteur
 uniform float cut = -1.0;      // rien en dessous (pilote debout dans un toit ouvrant)
 uniform float light = 1.12;
 uniform float glow = 0.0;
+uniform float neon = 0.0;       // les couleurs vives s'allument
 uniform float rough = 0.42;
 varying vec3 coat;
 varying float y;
@@ -37,7 +38,7 @@ void fragment() {
 		c = mix(c, coat * min(hi / 0.62, 1.35), pale * step(above, y));
 	}
 	ALBEDO = c * light;
-	EMISSION = c * glow;
+	EMISSION = c * (glow + neon * smoothstep(0.35, 0.6, (hi - lo) / max(hi, 0.02)) * smoothstep(0.05, 0.2, hi));
 	ROUGHNESS = rough;
 	SPECULAR = 0.45;
 }

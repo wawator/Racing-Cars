@@ -1,0 +1,25 @@
+[remap]
+
+importer="wavefront_obj"
+importer_version=1
+type="Mesh"
+uid="uid://b8fc6akm8eroh"
+path="res://.godot/imported/toit.obj-7182029e9cc9db8b2266be521eafddec.mesh"
+
+[deps]
+
+files=["res://.godot/imported/toit.obj-7182029e9cc9db8b2266be521eafddec.mesh"]
+
+source_file="res://assets/objets/toit.obj"
+dest_files=["res://.godot/imported/toit.obj-7182029e9cc9db8b2266be521eafddec.mesh", "res://.godot/imported/toit.obj-7182029e9cc9db8b2266be521eafddec.mesh"]
+
+[params]
+
+generate_tangents=true
+generate_lods=true
+generate_shadow_mesh=true
+generate_lightmap_uv2=false
+generate_lightmap_uv2_texel_size=0.2
+scale_mesh=Vector3(1, 1, 1)
+offset_mesh=Vector3(0, 0, 0)
+force_disable_mesh_compression=false

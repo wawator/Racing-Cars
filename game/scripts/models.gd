@@ -194,36 +194,35 @@ static func _hat(body: Node3D, pilot_n: Node3D, i: int) -> void:
 		body.set_meta("helice", h)
 
 static func build(l: Dictionary, body: Node3D) -> Array:
-	var paint := mat(paint_of(l), 0.28)
 	var m := skin(l.kind, l)
 	part(body, load("res://assets/cars/%s.obj" % l.kind), m, Vector3.ZERO)
 	match l.kind:
 		"buggy":
-			_wing(body, paint, l.wing, 1.15, -1.1, 1.4)
+			_wing(body, paint_of(l), l.wing, 1.15, -1.1, 1.4)
 			pilot(body, Vector3(0, 0.93, -0.1), helmet_of(l), 0.8, l.hat)
 		"muscle":
-			_wing(body, paint, l.wing, 1.15, -1.2, 1.5)
+			_wing(body, paint_of(l), l.wing, 1.15, -1.2, 1.5)
 			if l.open:
 				_sunroof(body, l, Vector3(0, 1.24, -0.42))
 		"kart":
-			_wing(body, paint, l.wing, 0.85, -1.15, 1.3)
+			_wing(body, paint_of(l), l.wing, 0.85, -1.15, 1.3)
 			pilot(body, Vector3(0, 0.62, -0.12), helmet_of(l), 0.95, l.hat)
 		"glaces":
-			_wing(body, paint, l.wing, 1.78, -1.0, 1.35)
+			_wing(body, paint_of(l), l.wing, 1.78, -1.0, 1.35)
 			var cone := part(body, load("res://assets/cars/glaces-cornet.obj"), m, Vector3.ZERO)
 			cone.name = "cornet"
 			# il penche depuis le toit
 			cone.position = Vector3(0, 1.7, -0.1)
 			(cone.get_parent() as Node3D).set_meta("cornet", cone)
 		"police":
-			_wing(body, paint, l.wing, 1.02, -1.12, 1.35)
+			_wing(body, paint_of(l), l.wing, 1.02, -1.12, 1.35)
 			part(body, load("res://assets/cars/police-gyrophare.obj"), skin("police"), Vector3.ZERO)
 			var lamps := []
 			for s: float in [-1.0, 1.0]:
 				lamps.append(part(body, rounded(), mat(Color("ff2a1c") if s > 0 else Color("2f8dff"), 0.2, 1.6), Vector3(s * 0.2, 1.47, -0.15), Vector3(0.27, 0.13, 0.2)))
 			body.set_meta("gyro", lamps)
 		_:
-			_wing(body, paint, l.wing, 0.95, -1.12, 1.45)
+			_wing(body, paint_of(l), l.wing, 0.95, -1.12, 1.45)
 			if l.open:
 				_sunroof(body, l, Vector3(0, 1.6, -0.12))
 			else:
@@ -233,19 +232,16 @@ static func build(l: Dictionary, body: Node3D) -> Array:
 	return [[w[0], w[2], w[3]], [w[0] * flip, w[2], w[3]], [w[1], w[4], w[5]], [w[1] * flip, w[4], w[5]]]
 
 ## Aileron : `y` et `z` sont le point d'attache à l'arrière.
-static func _wing(b: Node3D, paint: Material, w: int, y: float, z: float, width: float) -> void:
+static func _wing(b: Node3D, tint: Color, w: int, y: float, z: float, width: float) -> void:
 	if w == 0:
 		return
-	var dark := mat(Color("23252c"), 0.5)
-	var h := 0.42 if w == 1 else 0.72
-	var deep := 0.42 if w == 1 else 0.6
+	var name := "aileron%d" % w
+	var mesh := thing(name)
 	width *= 1.0 if w == 1 else 1.2
-	for s: float in [-1.0, 1.0]:
-		bar(b, dark, Vector3(s * width * 0.28, y - 0.25, z + 0.12), Vector3(s * width * 0.28, y + h, z), 0.05)
-		part(b, rounded(), dark if w == 2 else paint, Vector3(s * width * 0.5, y + h, z), Vector3(0.07, 0.34, deep * 1.15))
-	part(b, rounded(), paint, Vector3(0, y + h, z), Vector3(width, 0.09, deep), Vector3(0.16, 0, 0))
-	if w == 2:
-		part(b, rounded(), dark, Vector3(0, y + h - 0.24, z + 0.05), Vector3(width * 0.95, 0.07, deep * 0.6), Vector3(0.16, 0, 0))
+	# la grande aile montre sa couleur à la caméra, derrière la voiture
+	var tall := 0.72 if w == 1 else 1.05
+	var k := Vector3(width, tall / mesh.get_aabb().size.y, width)
+	part(b, mesh, paintable(name, tint, 1, Color("d3130f")), Vector3(0, y - 0.2, z + 0.2), k, Vector3(0, PI if w == 2 else 0.0, 0))
 
 ## Jantes : deux faces identiques, visibles des deux côtés de la roue.
 static func wheel(hub: Node3D, r: float, w: float, l: Dictionary) -> void:
@@ -255,42 +251,25 @@ static func wheel(hub: Node3D, r: float, w: float, l: Dictionary) -> void:
 		if at.x < 0.0:
 			q.rotation.y = PI
 		return
-	var d := r * 2.0
-	var flat := Vector3(0, 0, PI / 2)
-	var dark := mat(Color("23252c"), 0.8)
-	part(hub, tyre(), dark, Vector3.ZERO, Vector3(w, d, d))
-	var c := mat(Color("eab02c"), 0.25, 0.0, 0.35) if l.rim == 3 else mat(Color("e4e8ee"), 0.25, 0.0, 0.3)
+	var name := "jante%d" % l.rim
+	var m := look(name)
 	if l.rim == 4:
-		# néon : anneau et rayons lumineux
-		var glow := mat(Color("25e0ff"), 0.3, 1.3)
-		part(hub, cyl(), glow, Vector3.ZERO, Vector3(d * 0.76, w * 1.03, d * 0.76), flat)
-		part(hub, cyl(), mat(Color("14151a"), 0.9), Vector3.ZERO, Vector3(d * 0.64, w * 1.06, d * 0.64), flat)
-		for k in 3:
-			part(hub, rounded(), glow, Vector3.ZERO, Vector3(w * 1.1, d * 0.6, d * 0.07), Vector3(PI * k / 3.0, 0, 0))
-		return
-	if l.rim == 5:
-		part(hub, cyl(), mat(Color("49b84f"), 0.6), Vector3.ZERO, Vector3(d * 0.74, w * 1.02, d * 0.74), flat)
-		for k in 5:
-			var a := TAU * k / 5.0
-			part(hub, ball(), mat(Color.WHITE, 0.6), Vector3(0, cos(a), sin(a)) * d * 0.2, Vector3(w * 1.14, d * 0.27, d * 0.27))
-		part(hub, cyl(), mat(Color("ffc21f"), 0.5), Vector3.ZERO, Vector3(d * 0.22, w * 1.2, d * 0.22), flat)
-		return
-	if l.rim == 2:
-		part(hub, cyl(), c, Vector3.ZERO, Vector3(d * 0.74, w * 1.08, d * 0.74), flat)
-		part(hub, cyl(), dark, Vector3.ZERO, Vector3(d * 0.5, w * 1.1, d * 0.5), flat)
-		part(hub, cyl(), c, Vector3.ZERO, Vector3(d * 0.42, w * 1.13, d * 0.42), flat)
-		part(hub, rounded(), dark, Vector3(0, d * 0.13, 0), Vector3(w * 1.17, d * 0.07, d * 0.07))
-		return
-	part(hub, cyl(), c, Vector3.ZERO, Vector3(d * 0.74, w * 1.02, d * 0.74), flat)
-	part(hub, cyl(), mat(Color("14151a"), 0.9), Vector3.ZERO, Vector3(d * 0.62, w * 1.05, d * 0.62), flat)
-	for k in 5:
-		var a := TAU * k / 5.0
-		part(hub, rounded(), c, Vector3(0, cos(a), sin(a)) * d * 0.17, Vector3(w * 1.12, d * 0.34, d * 0.11), Vector3(a, 0, 0))
-	part(hub, cyl(), c, Vector3.ZERO, Vector3(d * 0.2, w * 1.16, d * 0.2), flat)
+		if not m.has_meta("neon"):
+			m.set_meta("neon", true)
+			m.set_shader_parameter("neon", 2.2)
+	var mesh := thing(name)
+	var box := mesh.get_aabb().size
+	var k := Vector3(w * 1.06 / box.x, r * 2.0 / box.y, r * 2.0 / box.z)
+	# la belle face est toujours tournée vers l'extérieur
+	var side := Node3D.new()
+	side.rotation.y = PI if (hub.get_parent() as Node3D).position.x < 0.0 else 0.0
+	hub.add_child(side)
+	part(side, mesh, m, Vector3(0, -r, 0), k)
 
 ## Toit ouvrant : le pilote dépasse, visible depuis la caméra de course.
 static func _sunroof(b: Node3D, l: Dictionary, p: Vector3) -> void:
-	part(b, cyl(), mat(Color("15161b"), 0.8), p, Vector3(0.74, 0.06, 0.74))
+	part(b, cyl(), mat(Color("15161b"), 0.8), p + Vector3(0, 0.03, 0), Vector3(0.62, 0.06, 0.62))
+	part(b, thing("toit"), look("toit"), p - Vector3(0, 0.03, 0), Vector3.ONE * 0.84)
 	pilot(b, p - Vector3(0, 0.08, 0), helmet_of(l), 0.92, l.hat, 0.45)
 
 ## Voitures fabriquées avec Higgsfield, découpées par tools/decouper.py, et leur peinture d'origine.
@@ -320,24 +299,3 @@ static func skin(id: String, l := {}) -> ShaderMaterial:
 		m.set_shader_parameter("special", maxi(l.paint - PAINTS.size() + 1, 0))
 	return m
 
-## Pneu aux épaules arrondies, axe X, diamètre et largeur 1.
-static var _tyre: ArrayMesh
-static func tyre() -> ArrayMesh:
-	if _tyre == null:
-		var prof := [Vector2(-0.44, 0.3), Vector2(-0.5, 0.36), Vector2(-0.49, 0.43), Vector2(-0.4, 0.485), Vector2(-0.2, 0.5),
-			Vector2(0.2, 0.5), Vector2(0.4, 0.485), Vector2(0.49, 0.43), Vector2(0.5, 0.36), Vector2(0.44, 0.3)]
-		var st := SurfaceTool.new()
-		st.begin(Mesh.PRIMITIVE_TRIANGLES)
-		var n := 28
-		for i in prof.size():
-			for k in n + 1:
-				var a := TAU * k / n
-				st.add_vertex(Vector3(prof[i].x, cos(a) * prof[i].y, sin(a) * prof[i].y))
-		for i in prof.size() - 1:
-			for k in n:
-				var q := i * (n + 1) + k
-				for j: int in [q, q + n + 1, q + 1, q + 1, q + n + 1, q + n + 2]:
-					st.add_index(j)
-		st.generate_normals()
-		_tyre = st.commit()
-	return _tyre
