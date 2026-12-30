@@ -19,7 +19,9 @@ ITEMS = {
     'pilote': dict(tris=3600, tex=512), 'casquette': dict(tris=1000, tex=256), 'haut': dict(tris=900, tex=256),
     'viking': dict(tris=1600, tex=256), 'fete': dict(tris=900, tex=256),
     # jantes du garage (roue entière), ailerons, toit ouvrant, nuage du dernier
-    **{f'jante{i}': dict(tris=1400, tex=256, rot=(0, 90, 0)) for i in range(1, 6)}, 'aileron1': dict(tris=700, tex=256), 'aileron2': dict(tris=1100, tex=256), 'toit': dict(tris=500, tex=128), 'nuage': dict(tris=700, tex=128),
+    **{f'jante{i}': dict(tris=1400, tex=256, rot=(0, 90, 0)) for i in range(1, 7)}, 'aileron1': dict(tris=700, tex=256), 'aileron2': dict(tris=1100, tex=256), 'toit': dict(tris=500, tex=128), 'nuage': dict(tris=700, tex=128),
+    # armes et blindage
+    'canon': dict(tris=1100, tex=256), 'bazooka': dict(tris=1300, tex=256, rot=(0, -90, 0)), 'roquette': dict(tris=500, tex=256), 'parebuffle': dict(tris=1200, tex=256), 'blindage': dict(tris=420, tex=256),
     # petits points noirs laissés par la génération : effacés
     'grillepain': dict(clean=4), 'helice': dict(tris=1200, tex=256, clean=2), 'couronne': dict(tris=1600, tex=256, clean=2),
     # petits objets

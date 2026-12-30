@@ -10,6 +10,7 @@ const SHOTS := {
 	"boost": ["turbo", -5], "bump": ["choc", -5], "slip": ["banane", -7], "splat": ["ketchup", -3],
 	"pop": ["popcorn", -4], "bubble": ["bulle", -7], "box": ["boite", -7], "coin": ["piece", -13], "buy": ["achat", -4],
 	"horn": ["klaxon", -7], "horn1": ["pouet", -6], "horn2": ["canard", -4], "horn3": ["vache", -5], "horn4": ["pinpon", -7], "horn5": ["fanfare", -6],
+	"canon": ["canon", -6], "bazooka": ["bazooka", -5], "explosion": ["explosion", -2], "impact": ["impact", -6],
 	"win": ["victoire", -4], "end": ["arrivee", -7], "crowd": ["public", -6],
 }
 var _engine: AudioStreamPlayer

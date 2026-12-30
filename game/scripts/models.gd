@@ -13,12 +13,14 @@ const PAINTS := [Color.WHITE, Color("e5322d"), Color("f57c1f"), Color("ffc21f"),
 const HELMETS := {"citadine": Color("f4f2ec"), "buggy": Color("55b82e"), "muscle": Color("f4f2ec"), "kart": Color("ffc21f"), "glaces": Color("f06fa8"), "police": Color("2f86e0")}
 ## Peintures de la boutique, à la suite des autres : or, arc-en-ciel, galaxie.
 const SPECIALS := [Color("f0b429"), Color("ff6fa5"), Color("3b1d6e")]
-const RIMS := ["Origine", "Étoile", "Pleine", "Or", "Néon", "Fleur"]
+const RIMS := ["Origine", "Étoile", "Pleine", "Or", "Néon", "Fleur", "Pointes"]
 const HATS := ["Aucun", "Casquette", "Couronne", "Haut-de-forme", "Viking", "Hélice", "Fête"]
 const HORNS := ["Origine", "Pouêt", "Canard", "Vache", "Pin-pon", "Fanfare"]
 const CLOSED := ["glaces", "police"]     # vitres fermées : on ne voit pas le pilote
 const WINGS := ["Origine", "Sport", "Géant"]
-const LOOK := {"kind": "citadine", "paint": 0, "rim": 0, "wing": 0, "helmet": 0, "open": false, "hat": 0, "horn": 0}
+const GUNS := ["Canon", "Bazooka"]
+const ARMORS := ["Tôle et pointes", "Sans"]
+const LOOK := {"gun": 0, "armor": 0, "kind": "citadine", "paint": 0, "rim": 0, "wing": 0, "helmet": 0, "open": false, "hat": 0, "horn": 0}
 ## Caractère de chaque voiture, en multiples des réglages du joueur.
 const STATS := {
 	"citadine": {"speed": 1.0, "turn": 1.0, "slide": 1.0, "gain": 1.0, "dirt": 0.6, "dots": [2, 3, 1], "txt": "Facile et stable, idéale pour débuter"},
@@ -37,7 +39,7 @@ static func clean(l) -> Dictionary:
 	if l.get("kind") in KINDS:
 		o.kind = l.kind
 	var sizes := {"paint": PAINTS.size() + SPECIALS.size(), "rim": RIMS.size(), "wing": WINGS.size(),
-		"helmet": PAINTS.size(), "hat": HATS.size(), "horn": HORNS.size()}
+		"helmet": PAINTS.size(), "hat": HATS.size(), "horn": HORNS.size(), "gun": GUNS.size(), "armor": ARMORS.size()}
 	for k: String in sizes:
 		if l.get(k) is int:
 			o[k] = clampi(l[k], 0, sizes[k] - 1)
@@ -47,7 +49,7 @@ static func clean(l) -> Dictionary:
 ## Voiture d'un robot : parfois avec un chapeau, pour donner envie.
 static func robot(k: String) -> Dictionary:
 	var hat := randi_range(1, HATS.size() - 1) if randf() < 0.5 and not k in CLOSED else 0
-	return clean({"kind": k, "hat": hat, "open": hat > 0})
+	return clean({"kind": k, "hat": hat, "open": hat > 0, "gun": 1 if randf() < 0.4 else 0, "rim": 6 if randf() < 0.4 else 0})
 
 static func paint_of(l: Dictionary) -> Color:
 	if l.paint >= PAINTS.size():
@@ -227,9 +229,42 @@ static func build(l: Dictionary, body: Node3D) -> Array:
 				_sunroof(body, l, Vector3(0, 1.6, -0.12))
 			else:
 				part(body, load("res://assets/cars/citadine-galerie.obj"), m, Vector3.ZERO)
+	_gun(body, l)
+	if l.armor == 0:
+		_armor(body, l.kind)
 	var w: Array = WHEELS[l.kind]
 	var flip := Vector3(-1, 1, 1)
 	return [[w[0], w[2], w[3]], [w[0] * flip, w[2], w[3]], [w[1], w[4], w[5]], [w[1] * flip, w[4], w[5]]]
+
+## Arme sur le toit : position du pied, puis position si le pilote dépasse du toit.
+const MOUNTS := {
+	"citadine": [Vector3(0, 1.6, -0.1), Vector3(0.46, 1.42, 0.0)], "buggy": [Vector3(0, 1.42, -0.55), Vector3(0, 1.42, -0.55)],
+	"muscle": [Vector3(0, 1.24, -0.42), Vector3(0.5, 1.1, -0.42)], "kart": [Vector3(0.52, 0.72, -0.3), Vector3(0.52, 0.72, -0.3)],
+	"glaces": [Vector3(0, 1.72, 0.55), Vector3(0, 1.72, 0.55)], "police": [Vector3(0, 1.4, -0.55), Vector3(0, 1.4, -0.55)]}
+
+static func _gun(b: Node3D, l: Dictionary) -> void:
+	var n := Node3D.new()
+	n.position = MOUNTS[l.kind][1 if l.open else 0]
+	b.add_child(n)
+	var slide := Node3D.new()       # recule à chaque tir
+	n.add_child(slide)
+	var name: String = ["canon", "bazooka"][l.gun]
+	var s: float = [0.95, 1.25][l.gun] * (0.8 if l.open or l.kind == "kart" else 1.0)
+	part(slide, thing(name), look(name), Vector3.ZERO, Vector3.ONE * s)
+	b.set_meta("arme", n)
+
+## Pare-buffle et tôles à pointes. [avant z, hauteur, largeur], [côté x, hauteur, z, longueur]
+const PLATES := {
+	"citadine": [[1.36, 0.08, 1.3], [0.76, 0.36, -0.02, 0.6]], "buggy": [[1.2, 0.3, 1.2], [0.6, 0.5, 0.0, 0.7]],
+	"muscle": [[1.25, 0.1, 1.3], [0.66, 0.34, -0.08, 0.66]], "kart": [[1.25, 0.05, 1.1], [0.66, 0.2, -0.05, 0.6]],
+	"glaces": [[1.34, 0.08, 1.3], [0.68, 0.4, -0.02, 0.6]], "police": [[1.2, 0.12, 1.2], [0.56, 0.36, -0.02, 0.62]]}
+
+static func _armor(b: Node3D, k: String) -> void:
+	var f: Array = PLATES[k][0]
+	part(b, thing("parebuffle"), look("parebuffle"), Vector3(0, f[1], f[0]), Vector3.ONE * f[2])
+	var s: Array = PLATES[k][1]
+	for x: float in [-1.0, 1.0]:
+		part(b, thing("blindage"), look("blindage"), Vector3(x * s[0], s[1], s[2]), Vector3.ONE * s[3], Vector3(0, x * PI / 2, 0))
 
 ## Aileron : `y` et `z` sont le point d'attache à l'arrière.
 static func _wing(b: Node3D, tint: Color, w: int, y: float, z: float, width: float) -> void:

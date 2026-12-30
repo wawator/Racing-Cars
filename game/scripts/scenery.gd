@@ -202,7 +202,7 @@ void fragment(){
 func _process(dt: float) -> void:
 	for g in _ghosts:
 		var d: float = main.car.pos.distance_to(g[1])
-		g[0].set_shader_parameter("fade", move_toward(g[0].get_shader_parameter("fade"), 0.8 if d < 13.0 else 0.0, dt * 3.0))
+		g[0].set_shader_parameter("fade", move_toward(g[0].get_shader_parameter("fade"), 0.8 if d < 13.0 and not main.cfg.derriere else 0.0, dt * 3.0))
 
 func build() -> void:
 	_counter()
@@ -396,7 +396,11 @@ void fragment(){
 	float v = n(q) * 0.5 + n(q * 2.3) * 0.3 + n(q * 6.0) * 0.2;
 	float d = 1.0 - length(p);
 	float a = smoothstep(0.12, 0.62, d + (v - 0.5) * 0.9);
-	float grain = step(0.86, h(floor(p * 90.0))) * smoothstep(0.02, 0.3, d);
+	// grains ronds, de près ; fondus au loin
+	vec2 g = p * 55.0, cell = floor(g);
+	float r = length(g - cell - 0.5 - 0.25 * (vec2(h(cell + 7.0), h(cell + 3.0)) - 0.5));
+	float w = fwidth(g.x) + fwidth(g.y);
+	float grain = step(0.72, h(cell)) * smoothstep(0.3 + w * 0.5, 0.18, r) * smoothstep(0.02, 0.3, d) * clamp(1.4 - w, 0.0, 1.0);
 	ALBEDO = vec3(1.0, 0.98, 0.94) * (0.86 + 0.16 * v);
 	ROUGHNESS = 1.0;
 	ALPHA = clamp(a * (0.55 + 0.45 * v) + grain * 0.5, 0.0, 0.92) * smoothstep(0.0, 0.06, d);

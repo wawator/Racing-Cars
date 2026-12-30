@@ -108,6 +108,12 @@ ecrire("vache", coupe(lire("vache.wav"), 0.16, 1.17, 0.12), 0.85)
 f = lire("public.wav")
 ecrire("public", salle(mix(3.2, (0, coupe(f, 0, 1.75, 0.6), 1.0), (0.35, coupe(ton(f, 0.93), 0, 1.8, 0.7), 0.8), (1.0, coupe(ton(f, 1.05), 0, 1.65, 0.9), 0.75)), 0.5, 0.25), 0.85)
 
+# --- armes ------------------------------------------------------------------
+ecrire("canon", salle(mix(0.6, (0, coupe(lire("canon.wav"), 0, 0.5, 0.25), 1.0), (0, coup, 0.5)), 0.2, 0.1), 0.9)
+ecrire("bazooka", coupe(lire("bazooka.wav"), 0.04, 0.9, 0.4), 0.9)
+ecrire("explosion", mix(1.6, (0, coupe(lire("explosion.wav"), 0.03, 1.6, 0.7), 1.0), (0, ton(coup, 0.7), 0.8)), 0.97)
+ecrire("impact", coupe(lire("impact.wav"), 0, 0.65, 0.3), 0.85)
+
 # --- compte à rebours, drift, record --------------------------------------
 ecrire("bip", salle(mix(0.4, (0, cloche(660, 0.4, 0.5), 1), (0, cuivre(330, 0.14), 0.12)), 0.2, 0.1), 0.75)
 ecrire("depart", salle(mix(0.9, *[(0, cuivre(z, 0.55), v) for z, v in ((660, 0.3), (880, 0.3), (1320, 0.15))], (0, cloche(1320, 0.8), 0.7)), 0.3, 0.15), 0.85)

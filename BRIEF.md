@@ -1,6 +1,6 @@
 # Brief : jeu de petites voitures (v1.2)
 
-Statut : **prototype 0.18 (jantes, ailerons et toit ouvrant refaits avec Higgsfield) à tester** (voir `game/`).
+Statut : **prototype 0.19 (caméra derrière la voiture, canon et bazooka, esprit « Mad Max en jouet ») à tester** (voir `game/`).
 ✅ = décidé par toi · 💡 = proposition à valider
 
 ## En une phrase
@@ -75,6 +75,8 @@ Citadine et muscle car redessinées pour s'éloigner des modèles réels.
 - ✅ Les quatre voitures, le premier circuit et la cuisine sont faits, à valider 
 - ✅ (fait en 0.17) Pilote, chapeaux, bords de piste et objets des quatre circuits : planche d'images à 0,75 crédit, puis `sam_3_3d` à 1 crédit par objet en nommant l'objet voulu ; `game/tools/objets.py` allège et prépare le modèle
 - ✅ (fait en 0.18) Jantes, ailerons, bord du toit ouvrant et nuage du podium. Un aileron doit être seul sur son image, sinon `sam_3_3d` échoue
+- ✅ (fait en 0.19) **Combat partout** (courses, championnat, Wi-Fi) : caméra derrière la voiture, canon (6 obus) ou bazooka (2 roquettes) sur le toit, missile dans les boîtes surprises, visée aidée, blindage qui se répare, tonneau de 2 secondes puis retour protégé, +5 pièces par voiture détruite. Armes et vue de derrière se coupent dans les réglages ; le chrono reste sans armes. Dans une course avec armes, le record du tour ne compte pas
+- ✅ (fait en 0.19) Look Mad Max en jouet : pare-buffle, tôles à pointes, jantes à pointes (modèles, icônes et bruitages Higgsfield)
 - ✅ Version PC Linux pour le portable de l'enfant (ASUS X200CA), aussi pour essayer le Wi-Fi à deux avec le téléphone
 - 💡 Le tracé des pistes reste construit dans le jeu, habillé de belles matières
 - 💡 Commencer par une seule voiture, la valider sur le téléphone, puis faire le reste

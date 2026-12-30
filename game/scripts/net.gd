@@ -9,14 +9,14 @@ extends Node
 
 signal lobby_changed
 signal found_changed
-signal started(roster: Array, speed: float, race: int, map: String, fun: bool)
+signal started(roster: Array, speed: float, race: int, map: String, fun: bool, guns: bool)
 signal event(slot: int, what: String, data: Array)
 signal closed(reason: String)
 signal taken_over(slot: int)
 
 const PORT := 24555
 const ASK_PORT := 24556
-const VERSION := 9
+const VERSION := 10
 const ASK := "MINIDRIFT?"
 
 var active := false
@@ -166,7 +166,7 @@ func _lobby(p: Dictionary) -> void:
 
 # ---------------------------------------------------------------- course
 
-func start(speed: float, map := "cuisine", fun := true) -> void:
+func start(speed: float, map := "cuisine", fun := true, guns := true) -> void:
 	if not hosting:
 		return
 	var humans := []
@@ -182,10 +182,10 @@ func start(speed: float, map := "cuisine", fun := true) -> void:
 		var k: String = free.pop_front()
 		r.append({"peer": 1, "name": Models.NAMES[k], "look": Models.robot(k), "robot": true})
 	r.append_array(humans)       # les robots partent devant, comme en solo
-	_start.rpc(r, speed, race + 1, map, fun)
+	_start.rpc(r, speed, race + 1, map, fun, guns)
 
 @rpc("authority", "call_local", "reliable")
-func _start(r: Array, speed: float, n: int, map: String, fun: bool) -> void:
+func _start(r: Array, speed: float, n: int, map: String, fun: bool, guns: bool) -> void:
 	# pas encore accepté dans le salon : cette course n'est pas pour nous
 	var mine := false
 	for e in r:
@@ -195,7 +195,7 @@ func _start(r: Array, speed: float, n: int, map: String, fun: bool) -> void:
 	roster = r
 	race = n
 	racing = true
-	started.emit(r, speed, n, map if Track.MAPS.has(map) else "cuisine", fun)
+	started.emit(r, speed, n, map if Track.MAPS.has(map) else "cuisine", fun, guns)
 
 @rpc("authority", "call_local", "reliable")
 func _takeover(slot: int) -> void:

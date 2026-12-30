@@ -79,6 +79,7 @@ func _go() -> void:
 	check("« Chrono » lance le décompte", main.state == 1)
 	main.count = 0.01
 	await ticks(60)
+	check("chrono sans armes", not main.pads.armed and not main.weapons.on)
 	check("la course démarre et la voiture avance seule", main.state == 2 and main.car.speed > 3)
 	check("volant entièrement visible", main.pads.wheel_center().y + Pads.RADIUS < main.pads.size.y - 40)
 	var h0: float = main.car.heading
@@ -116,11 +117,15 @@ func _go() -> void:
 	finger(0, center(main._resume), true); await ticks(3)
 	finger(0, center(main._resume), false); await ticks(3)
 	check("reprendre", main.state == 2)
-	main._sliders.suivre.button_pressed = true
 	main.car.place(120); main.car.speed = 15.0
 	await ticks(60)
 	await shot("camera-derriere")
-	main._sliders.suivre.button_pressed = false
+	check("caméra derrière la voiture, tout près", main.cam.position.distance_to(main.car.position) < 13.0 and main.cam.position.y < 6.0)
+	main._sliders.derriere.button_pressed = false
+	await ticks(60)
+	check("vue du dessus au choix", main.cam.position.y > 20.0)
+	await shot("camera-dessus")
+	main._sliders.derriere.button_pressed = true
 	main.cfg.son = true; main.cfg.musique = true; main._apply_cfg()
 	main._sliders.musique.set_pressed_no_signal(true)
 	main.start_race(false); main.count = 0.01
@@ -132,6 +137,22 @@ func _go() -> void:
 	finger(2, where, true); await ticks(3)
 	check("un doigt lance la surprise, l'autre garde DRIFT", main.car.popcorn > 2.0 and main.car.item == "" and main.pads.drift())
 	finger(2, where, false); await ticks(2)
+	check("pas de bouton de tir en chrono, bouton présent en course", main.pads.armed)
+	var gun: Vector2 = root.get_final_transform() * main.pads.fire_center()
+	var full: int = main.car.shells
+	main.car.place(200); main.car.speed = 12.0
+	main.cars[1].place(214); main.cars[1].speed = 12.0; main.cars[1].safe = 0.0
+	await ticks(3)
+	check("la visée accroche la voiture de devant", main.weapons.lock == main.cars[1])
+	finger(2, gun, true); await ticks(110)
+	check("doigt posé sur le canon : plusieurs tirs, DRIFT gardé", main.car.shells <= full - 2 and main.pads.drift())
+	finger(2, gun, false); await ticks(40)
+	check("voiture touchée : son blindage baisse", main.cars[1].life < 0.8 or main.cars[1].ko > 0.0)
+	await shot("tir")
+	main.cars[1].safe = 0.0; main.cars[1].ko = 0.0; main.cars[1].life = 0.2
+	check("dernier coup : tonneau", main.cars[1].hurt(0.25) and main.cars[1].ko > 2.0)
+	await ticks(280)
+	check("elle repart, réparée et protégée", main.cars[1].ko == 0.0 and main.cars[1].life == 1.0 and main.cars[1].safe > 0.0)
 	var horn: Vector2 = root.get_final_transform() * main.pads.horn_center()
 	main._last_honk = -9999
 	main.car.look.horn = 0

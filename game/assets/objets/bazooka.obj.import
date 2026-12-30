@@ -1,0 +1,25 @@
+[remap]
+
+importer="wavefront_obj"
+importer_version=1
+type="Mesh"
+uid="uid://dfehy38o8oxd0"
+path="res://.godot/imported/bazooka.obj-efdc1c1018c1746224a2559ad72053fd.mesh"
+
+[deps]
+
+files=["res://.godot/imported/bazooka.obj-efdc1c1018c1746224a2559ad72053fd.mesh"]
+
+source_file="res://assets/objets/bazooka.obj"
+dest_files=["res://.godot/imported/bazooka.obj-efdc1c1018c1746224a2559ad72053fd.mesh", "res://.godot/imported/bazooka.obj-efdc1c1018c1746224a2559ad72053fd.mesh"]
+
+[params]
+
+generate_tangents=true
+generate_lods=true
+generate_shadow_mesh=true
+generate_lightmap_uv2=false
+generate_lightmap_uv2_texel_size=0.2
+scale_mesh=Vector3(1, 1, 1)
+offset_mesh=Vector3(0, 0, 0)
+force_disable_mesh_compression=false

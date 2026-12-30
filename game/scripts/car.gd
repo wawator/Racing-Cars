@@ -35,7 +35,8 @@ var remote := false         # conduite par un autre téléphone
 var label := ""
 
 const SPIN := 1.1             # durée d'un tête-à-queue sur une peau de banane
-const STATE_SIZE := 14
+const KO := 2.1               # durée d'un tonneau
+const STATE_SIZE := 16
 var alt := 0.0              # hauteur au-dessus de la piste
 var vz := 0.0
 var spin := 0.0
@@ -43,6 +44,16 @@ var shield := 0.0           # bulle de mousse
 var popcorn := 0.0
 var sauce := 0.0            # robot aveuglé par le ketchup
 var item := ""
+var life := 1.0             # blindage restant
+var ko := 0.0               # en plein tonneau
+var safe := 0.0             # intouchable juste après
+var shells := 0             # coups prêts à partir
+var load := 0.0
+var cool := 0.0
+var trigger := 1.0          # patience des robots avant de tirer
+var aim := 0.0              # angle du canon par rapport à la voiture
+var kick := 0.0             # recul après un tir
+var _calm := 0.0            # temps depuis le dernier choc reçu
 var item_age := 0.0
 var _net_pos := Vector2.INF
 var pos := Vector2.ZERO
@@ -71,6 +82,7 @@ var _skid_last := Vector2.INF
 var _spin := 0.0
 var _bubble: MeshInstance3D
 var _corn: CPUParticles3D
+var _ache: CPUParticles3D    # fumée d'une voiture abîmée
 
 static func dir(a: float) -> Vector2:
 	return Vector2(sin(a), cos(a))
@@ -103,13 +115,53 @@ func clear_items() -> void:
 	shield = 0.0
 	popcorn = 0.0
 	sauce = 0.0
+	life = 1.0
+	ko = 0.0
+	safe = 0.0
+	aim = 0.0
+
+func arm(n: int) -> void:
+	shells = n
+	load = 0.0
+	cool = 0.0
+	trigger = randf_range(2.0, 5.0)
+
+## Coup reçu ; vrai si la voiture part en tonneau.
+func hurt(x: float) -> bool:
+	life -= x
+	_calm = 0.0
+	if life > 0.001:
+		speed *= 0.88
+		return false
+	life = 0.0
+	ko = KO
+	spin = 0.0
+	boost = 0.0
+	popcorn = 0.0
+	_end_drift()
+	alt += 0.05
+	vz = 8.5
+	return true
+
+func _tumble(dt: float) -> void:
+	ko -= dt
+	speed = move_toward(speed, 0.0, 13.0 * dt)
+	pos += dir(vel_angle) * speed * dt
+	wrong_time = 0.0
+	if ko <= 0.0:
+		ko = 0.0
+		life = 1.0
+		safe = 3.0
+		heading = atan2(track.tan[idx].x, track.tan[idx].y)
+		vel_angle = heading
+		speed = 7.0
 
 ## Peau de banane ! La bulle de mousse protège une fois.
 func slip_up() -> void:
 	if shield > 0.0:
 		shield = 0.0
 		return
-	if spin > 0.0:
+	if spin > 0.0 or ko > 0.0:
 		return
 	spin = SPIN
 	boost = 0.0
@@ -145,7 +197,7 @@ func _fly(dt: float) -> void:
 		if alt <= g:
 			if vz < -4.0:
 				landed.emit(-vz)
-				boost = maxf(boost, 0.6)     # bien reçu : petit turbo
+				if ko <= 0.0: boost = maxf(boost, 0.6)     # bien reçu : petit turbo
 			alt = g
 			vz = 0.0
 	else:
@@ -159,6 +211,14 @@ func _end_drift() -> void:
 
 ## steer_in : -1 (gauche) à 1 (droite)
 func step(dt: float, steer_in: float, drift_in: bool) -> void:
+	safe = maxf(safe - dt, 0.0)
+	_calm += dt
+	if _calm > 4.0 and ko <= 0.0:
+		life = minf(life + dt * 0.12, 1.0)
+	if ko > 0.0:
+		_tumble(dt)
+		_follow(dt)
+		return
 	steer = move_toward(steer, clampf(steer_in, -1, 1), dt * 9.0)
 	var off := absf(lateral) > Track.HALF + 0.6
 	var ground: Array = track.surface(pos) if alt < 0.3 else [1.0, 1.0]
@@ -231,7 +291,10 @@ func step(dt: float, steer_in: float, drift_in: bool) -> void:
 	# jamais de tête-à-queue : la glisse est bornée
 	heading = vel_angle + clampf(slip(), -MAX_SLIP, MAX_SLIP)
 	pos += dir(vel_angle) * speed * dt
+	_follow(dt)
 
+## Place sur le circuit, bords et sol.
+func _follow(dt: float) -> void:
 	var was := idx
 	idx = track.nearest(pos, idx)
 	progress += wrapi(idx - was, -track.size() / 2, track.size() / 2)
@@ -243,7 +306,7 @@ func step(dt: float, steer_in: float, drift_in: bool) -> void:
 
 func pack() -> PackedFloat32Array:
 	return PackedFloat32Array([pos.x, pos.y, heading, vel_angle, speed, steer, 1.0 if drifting else 0.0,
-		level, boost, progress, finish_time, alt, spin, (1 if shield > 0.0 else 0) + (2 if popcorn > 0.0 else 0)])
+		level, boost, progress, finish_time, alt, spin, (1 if shield > 0.0 else 0) + (2 if popcorn > 0.0 else 0), life, ko])
 
 func receive(s: PackedFloat32Array) -> void:
 	if not remote:
@@ -265,6 +328,10 @@ func receive(s: PackedFloat32Array) -> void:
 	spin = clampf(s[12], 0, SPIN)
 	shield = 0.4 if int(s[13]) & 1 else 0.0
 	popcorn = 0.4 if int(s[13]) & 2 else 0.0
+	life = clampf(s[14], 0, 1)
+	if ko > 0.0 and s[15] <= 0.0:
+		safe = 2.0
+	ko = clampf(s[15], 0, KO)
 
 ## Voiture d'un autre téléphone : on prolonge sa trajectoire entre deux messages
 ## et on rattrape l'écart en douceur.
@@ -276,6 +343,7 @@ func net_step(dt: float) -> void:
 		pos = pos.lerp(_net_pos, 1.0 - exp(-12.0 * dt))
 	boost = maxf(boost - dt, 0.0)
 	spin = maxf(spin - dt, 0.0)
+	safe = maxf(safe - dt, 0.0)
 	idx = track.nearest(pos, idx, 60)
 	lateral = (pos - track.pts[idx]).dot(track.normal(idx))
 	_apply(dt)
@@ -350,8 +418,27 @@ func _apply(dt: float) -> void:
 	var turn := (1.0 - spin / SPIN) * TAU * 2.0 if spin > 0.0 else 0.0
 	var nose := clampf(-vz * 0.045, -0.3, 0.3) if alt > 0.02 else 0.0
 	basis = (Basis(Vector3.UP, heading + turn) * Basis(Vector3.RIGHT, nose)).scaled(Vector3.ONE * SIZE)
+	if ko > 0.0:
+		# deux tours en l'air, un moment sur le toit, puis on se remet d'aplomb
+		var p := 1.0 - ko / KO
+		var roll := 3.0 * PI * sin(minf(p / 0.42, 1.0) * PI / 2) + PI * smoothstep(0.85, 1.0, p)
+		var r := Basis(Vector3.BACK, roll)
+		var up := basis * (Vector3.UP - r * Vector3.UP) * 0.75
+		basis = basis * r
+		position += up
 	if _body == null:
 		return
+	var seen := safe <= 0.0 or Time.get_ticks_msec() % 200 < 130
+	_body.visible = seen
+	for w in _wheels:
+		w.visible = seen
+	_ache.emitting = life < 0.55 or ko > 0.0
+	_ache.color = Color(0.2, 0.19, 0.2) if life < 0.3 else Color(0.5, 0.48, 0.48)
+	if _body.has_meta("arme"):
+		var g: Node3D = _body.get_meta("arme")
+		kick = move_toward(kick, 0.0, dt * 5.0)
+		g.rotation.y = lerp_angle(g.rotation.y, clampf(aim, -0.6, 0.6), 1.0 - exp(-12.0 * dt))
+		(g.get_child(0) as Node3D).position.z = -0.22 * kick
 	if _bubble:
 		_bubble.visible = shield > 0.0
 		_corn.emitting = popcorn > 0.0
@@ -365,7 +452,7 @@ func _apply(dt: float) -> void:
 		var a := (slip() * -0.9 if drifting else -steer * 0.45) if i < 2 else 0.0
 		_wheels[i].rotation = Vector3(0, clampf(a, -0.7, 0.7), 0)
 		_wheels[i].get_child(0).rotation.x = _spin / float(_wheels[i].get_meta("r"))
-	var smoking := alt < 0.1 and (drifting or spin > 0.0 or (absf(slip()) > 0.33 and speed > 8.0))
+	var smoking := alt < 0.1 and ko <= 0.0 and (drifting or spin > 0.0 or (absf(slip()) > 0.33 and speed > 8.0))
 	for p in _smoke:
 		p.emitting = smoking
 		# à peine teintée : la fumée reste de la fumée
@@ -502,12 +589,15 @@ func rest() -> void:
 	speed = 0.0
 	boost = 0.0
 	drifting = false
-	for p in _smoke + _sparks + _flames + [_corn]:
+	for p in _smoke + _sparks + _flames + [_corn, _ache]:
 		p.emitting = false
 	_bubble.visible = false
 	if _beam:
 		_beam.visible = false
 	_body.rotation = Vector3.ZERO
+	_body.visible = true
+	for w in _wheels:
+		w.visible = true
 
 ## Placée à la main, sur le podium : la carrosserie danse, les roues tournent.
 func pose(p: Vector3, yaw: float, tilt: Vector3, time: float) -> void:
@@ -618,6 +708,15 @@ static func _ramp(o: Array, cols: Array) -> Gradient:
 	return g
 
 func _effects() -> void:
+	_ache = _emitter(Vector3(0, 0.9, 0.5), 18, 0.9, 0.9, _puff(), false)
+	_ache.direction = Vector3.UP
+	_ache.spread = 25
+	_ache.initial_velocity_min = 1.0
+	_ache.initial_velocity_max = 2.2
+	_ache.gravity = Vector3(0, 1.5, 0)
+	_ache.angle_max = 360.0
+	_ache.scale_amount_curve = _curve([Vector2(0, 0.4), Vector2(1, 1.9)])
+	_ache.color_ramp = _ramp([0.0, 0.2, 1.0], [Color(1, 1, 1, 0), Color(1, 1, 1, 0.7), Color(1, 1, 1, 0)])
 	for s: float in [-1.0, 1.0]:
 		# fumée : part petite et dense sous le pneu, gonfle, tournoie, se dissipe
 		var f := _emitter(Vector3(s * 0.7, 0.28, -0.85), 44, 1.25, 1.0, _puff(), false)

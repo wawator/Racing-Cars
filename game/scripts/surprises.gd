@@ -4,9 +4,9 @@ extends Node3D
 ## Banane (posée derrière soi), ketchup (sur l'écran des autres), mousse (bouclier), popcorn (turbo).
 ## Chaque téléphone décide pour ses propres voitures et prévient les autres.
 
-const KINDS := ["banane", "ketchup", "mousse", "popcorn"]
-const FRONT := [0.45, 0.12, 0.33, 0.10]     # chances quand on est en tête…
-const BACK := [0.12, 0.33, 0.15, 0.40]      # … et quand on est dernier
+const KINDS := ["banane", "ketchup", "mousse", "popcorn", "missile"]
+const FRONT := [0.42, 0.12, 0.36, 0.10, 0.0]     # chances quand on est en tête…
+const BACK := [0.08, 0.24, 0.12, 0.31, 0.25]      # … et quand on est dernier
 
 var main
 var on := false
@@ -81,6 +81,8 @@ func _give(c: Car, last: float) -> void:
 		r -= lerpf(FRONT[i], BACK[i], last)
 		if r <= 0.0 or i == KINDS.size() - 1:
 			c.item = KINDS[i]
+			if c.item == "missile" and not main.weapons.on:
+				c.item = "popcorn"
 			break
 	c.item_age = randf_range(-2.5, 0.0)
 	if c == main.car:
@@ -91,7 +93,7 @@ func _give(c: Car, last: float) -> void:
 ## Les robots gardent leur surprise un moment, puis s'en servent à propos.
 func _robot(c: Car, dt: float, order: Array[Car]) -> void:
 	c.item_age += dt
-	if c.item_age < 1.5 or c.spin > 0.0:
+	if c.item_age < 1.5 or c.spin > 0.0 or c.ko > 0.0:
 		return
 	var good := true
 	if c.item == "banane":
@@ -101,13 +103,13 @@ func _robot(c: Car, dt: float, order: Array[Car]) -> void:
 			good = good or (o != c and d.length() < 14.0 and d.dot(Car.dir(c.heading)) > 1.5)
 	elif c.item == "popcorn":
 		good = not c.drifting and absf(main.track.curv[(c.idx + 20) % main.track.size()]) < 0.03
-	elif c.item == "ketchup":
+	elif c.item in ["ketchup", "missile"]:
 		good = order[0] != c
 	if good or c.item_age > 8.0:
 		use(c)
 
 func use(c: Car) -> void:
-	if not on or c.item == "" or c.spin > 0.0 or c.finish_time >= 0.0:
+	if not on or c.item == "" or c.spin > 0.0 or c.ko > 0.0 or c.finish_time >= 0.0:
 		return
 	var it := c.item
 	c.item = ""
@@ -128,6 +130,8 @@ func use(c: Car) -> void:
 		"mousse":
 			c.shield = 8.0
 			_sound(c, "bubble")
+		"missile":
+			main.weapons.missile(c)
 		"popcorn":
 			c.popcorn = 2.4
 			c.boost = maxf(c.boost, 2.4)

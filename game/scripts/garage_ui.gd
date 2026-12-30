@@ -3,7 +3,7 @@ extends PanelContainer
 ## Le garage : choisir une voiture, la personnaliser et dépenser ses pièces.
 ## Un article fermé s'essaie d'abord sur la voiture, puis se débloque.
 
-const TABS := ["Couleurs", "Pièces auto", "Rigolo"]
+const TABS := ["Couleurs", "Pièces", "Armes", "Rigolo"]
 const DARK := Color(0.22, 0.21, 0.3)
 var main
 var _cars := {}
@@ -40,7 +40,7 @@ func _ready() -> void:
 	var t := HBoxContainer.new()
 	t.add_theme_constant_override("separation", 10)
 	v.add_child(t)
-	for i in 3:
+	for i in TABS.size():
 		var b: Button = main._button(TABS[i], DARK, func():
 			main.sfx.shot("beep")
 			show_tab(i))
@@ -57,9 +57,11 @@ func _ready() -> void:
 	_line(_pages[0], "helmet", "Casque", Models.PAINTS, 7)
 	_line(_pages[1], "rim", "Jantes", Models.RIMS, 3)
 	_line(_pages[1], "wing", "Aileron", Models.WINGS, 3)
-	_line(_pages[1], "open", "Toit", ["Fermé", "Ouvert"], 3)
-	_line(_pages[2], "hat", "Chapeau", Models.HATS, 4)
-	_line(_pages[2], "horn", "Klaxon", Models.HORNS, 3)
+	_line(_pages[1], "open", "Ouvrant", ["Fermé", "Ouvert"], 3)
+	_line(_pages[2], "gun", "Toit", Models.GUNS, 2)
+	_line(_pages[2], "armor", "Blindage", Models.ARMORS, 2)
+	_line(_pages[3], "hat", "Chapeau", Models.HATS, 4)
+	_line(_pages[3], "horn", "Klaxon", Models.HORNS, 3)
 	var end := HBoxContainer.new()
 	end.add_theme_constant_override("separation", 10)
 	v.add_child(end)
@@ -75,7 +77,7 @@ func _ready() -> void:
 	show_tab(0)
 
 func show_tab(i: int) -> void:
-	for k in 3:
+	for k in TABS.size():
 		_pages[k].visible = k == i
 		_paint(_tabs[k], Color("8a4fd0") if k == i else DARK, k == i)
 
@@ -117,6 +119,11 @@ func _line(p: Node, key: String, title: String, opts: Array, columns: int) -> vo
 			b.expand_icon = true
 			b.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
 			b.custom_minimum_size.y = 78
+		if key == "gun":
+			b.icon = Deco.icon(Weapons.GUNS[i].icon)
+			b.add_theme_constant_override("icon_max_width", 80)
+			b.custom_minimum_size.y = 110
+			b.text = ["Canon\n6 obus rapides", "Bazooka\n2 grosses roquettes"][i]
 		if key == "paint" and i >= Models.PAINTS.size():
 			_sheen(b, i - Models.PAINTS.size())
 		if Shop.price(key, i) > 0:

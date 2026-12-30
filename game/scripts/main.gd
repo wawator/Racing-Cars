@@ -6,15 +6,16 @@ const LAPS := 3
 const LEVELS := ["FACILE", "NORMAL", "DIFFICILE"]
 const PACE := [0.86, 0.94, 0.965]      # vitesse des adversaires / vitesse du joueur
 const SAVE := "user://reglages.cfg"
-const DEFAULTS := {"vitesse": 20.0, "direction": 2.0, "glisse": 1.5, "zoom": 1.2, "suivre": true, "boutons": false,
+const DEFAULTS := {"vitesse": 20.0, "direction": 2.0, "glisse": 1.5, "zoom": 1.2, "recul": 1.0, "derriere": true, "boutons": false,
 	"commandes_y": 0.7, "course_pouce": 100.0, "son": true, "musique": true, "niveau": 1,
-	"carte": "cuisine", "surprises": true}
+	"carte": "cuisine", "surprises": true, "armes": true}
 
 var cfg := DEFAULTS.duplicate()
 var best := 0.0                   # record de la carte en cours
 var bests := {}
 var surprises: Surprises
 var coins: Coins
+var weapons: Weapons
 var podium: Podium
 var cup := Cup.new()              # championnat
 var _finale := false              # podium du championnat, et non d'une course
@@ -116,7 +117,9 @@ func _ready() -> void:
 	net.found_changed.connect(func(): _fill_lobby())
 	net.started.connect(_net_race)
 	net.event.connect(func(s, w, d):
-		if w != "klaxon":
+		if w in ["tir", "touche"]:
+			weapons.heard(s, w, d)
+		elif w != "klaxon":
 			surprises.heard(s, w, d)
 		elif s < net.cars_by_slot.size() and (state == PODIUM or net.cars_by_slot[s].pos.distance_to(car.pos) < 40.0):
 			sfx.honk(net.cars_by_slot[s].look))
@@ -132,6 +135,9 @@ func _ready() -> void:
 	surprises = Surprises.new()
 	surprises.main = self
 	add_child(surprises)
+	weapons = Weapons.new()
+	weapons.main = self
+	add_child(weapons)
 	coins = Coins.new()
 	coins.main = self
 	add_child(coins)
@@ -211,7 +217,7 @@ func _use_map(m: String) -> void:
 
 ## Le décor laisse la place au podium, puis revient.
 func show_world(yes: bool) -> void:
-	for n: Node3D in [track, _scene, surprises]:
+	for n: Node3D in [track, _scene, surprises, weapons]:
 		n.visible = yes
 	coins.visible = yes and coins.on
 	for c in cars:
@@ -261,10 +267,12 @@ func _grid(front := false) -> void:
 		cars[i].set_look(garage[chosen] if i == 0 else cup.looks[i - 1] if cup.on else Models.clean({"kind": rivals[i - 1]}) if front else Models.robot(rivals[i - 1]))
 		cars[i].set_label("toi" if i == 0 else Models.NAMES[cars[i].kind], false)
 	_fun = cfg.surprises and not front
+	_armed = cfg.armes and not front
 	_apply_cfg()
 	_line_up(order)
 
 var _fun := true
+var _armed := true
 func _line_up(order: Array[Car]) -> void:
 	field = order
 	for c in cars:
@@ -280,6 +288,7 @@ func _line_up(order: Array[Car]) -> void:
 	lap_time = 0.0
 	race_time = 0.0
 	surprises.reset(_fun and not solo)
+	weapons.reset(_armed and not solo)
 	coins.reset(_racing_next)
 	_paid = not coins.on
 	_over = 0.0
@@ -354,10 +363,11 @@ func _countdown() -> void:
 # ---------------------------------------------------------------- Wi-Fi
 
 ## Même course sur tous les téléphones : l'hôte envoie la grille et la vitesse.
-func _net_race(roster: Array, speed: float, _n: int, map: String, fun: bool) -> void:
+func _net_race(roster: Array, speed: float, _n: int, map: String, fun: bool, guns: bool) -> void:
 	solo = false
 	cup.on = false
 	_fun = fun
+	_armed = guns
 	_use_map(map)
 	var me := multiplayer.get_unique_id()
 	var order: Array[Car] = []
@@ -555,6 +565,7 @@ func _race(dt: float) -> void:
 		for j in range(i + 1, field.size()):
 			Car.collide(field[i], field[j])
 	surprises.step(dt)
+	weapons.step(dt)
 	coins.step(dt)
 	for c in field:
 		if not solo and not c.remote and c.finish_time < 0.0 and c.progress >= LAPS * track.size():
@@ -585,7 +596,7 @@ func _laps() -> void:
 		return
 	var txt := "Tour %d   %s" % [lap, fmt(lap_time)]
 	# avec les surprises, le chrono ne compte pas
-	if (solo or not surprises.on) and (best <= 0.0 or lap_time < best):
+	if (solo or not surprises.on and not weapons.on) and (best <= 0.0 or lap_time < best):
 		best = lap_time
 		_save()
 		txt = "MEILLEUR TOUR   " + fmt(lap_time)
@@ -733,7 +744,11 @@ func honk() -> void:
 
 func _snap_camera() -> void:
 	_focus = Vector3(car.pos.x, 0, car.pos.y)
-	_yaw = car.vel_angle + PI if cfg.suivre else 0.0
+	_yaw = car.vel_angle + PI if cfg.derriere else 0.0
+	_spot = Vector2.INF
+	_lift = 0.0
+	if cfg.derriere:
+		cam.fov = 58.0
 
 func open_garage() -> void:
 	solo = true
@@ -796,17 +811,50 @@ func _process(dt: float) -> void:
 	var v := Car.dir(car.vel_angle) * (0.0 if state == PAUSE and not net.active else car.speed)
 	var want := p + Vector3(v.x, 0, v.y) * 0.22
 	_focus = _focus.lerp(want, 1.0 - exp(-7.0 * dt))
-	_yaw = lerp_angle(_yaw, car.vel_angle + PI if cfg.suivre else 0.0, 1.0 - exp(-3.5 * dt))
+	_yaw = lerp_angle(_yaw, car.vel_angle + PI if cfg.derriere else 0.0, 1.0 - exp(-(4.5 if cfg.derriere else 3.5) * dt))
 	_shake = move_toward(_shake, 0.0, dt * 1.5)
-	var off := (Vector3(0, 18, 13) if cfg.suivre else Vector3(0, 23, 15)) * float(cfg.zoom)
+	if cfg.derriere:
+		_chase(dt)
+		_hud()
+		return
+	var off := Vector3(0, 23, 15) * float(cfg.zoom) * float(cfg.recul)
 	cam.position = _focus + off.rotated(Vector3.UP, _yaw) + Vector3(randf_range(-1, 1), 0, randf_range(-1, 1)) * _shake
 	cam.look_at(_focus - Vector3(0, 0, 1).rotated(Vector3.UP, _yaw) * 1.5)
 	cam.fov = lerpf(cam.fov, 42.0 if car.boost > 0.0 else 38.0, 1.0 - exp(-6.0 * dt))
+	_hud()
+
+func _hud() -> void:
 	_time.text = fmt(lap_time)
 	_info.text = "Tour %s    Record %s" % [str(lap) if solo else "%d/%d" % [lap, LAPS], fmt(best) if best > 0.0 else "--"]
 	_rank.text = "%s / %d" % [place_name(rank), field.size()]
 	(_loot.get_child(1) as Label).text = str(coins.won)
 
+
+## Caméra de poursuite, basse, derrière la voiture. Elle reste au-dessus de la piste,
+## pour qu'aucun objet du décor ne passe devant.
+var _lift := 0.0
+var _spot := Vector2.INF
+func _chase(dt: float) -> void:
+	var t := car.get_global_transform_interpolated().origin
+	var far := 7.6 * float(cfg.recul)
+	_lift = lerpf(_lift, car.alt, 1.0 - exp(-5.0 * dt))
+	var p := Vector2(t.x, t.z) if car.ko <= 0.0 else car.pos
+	var back := Car.dir(_yaw)
+	var want := p + back * far * (1.0 + 0.012 * car.speed)
+	var i := track.nearest(want, car.idx, 40)
+	var side := (want - track.pts[i]).dot(track.normal(i))
+	want -= track.normal(i) * (side - clampf(side, -Track.WALL - 0.5, Track.WALL + 0.5))
+	# dans une épingle, elle ne se colle pas à la voiture
+	if want.distance_to(p) < far * 0.85:
+		want = p + (want - p).normalized() * far * 0.85
+	# seul l'écart à la voiture est lissé : elle ne s'éloigne pas en accélérant
+	_spot = want - p if _spot == Vector2.INF else _spot.lerp(want - p, 1.0 - exp(-9.0 * dt))
+	_spot = _spot.limit_length(far * 1.6) if _spot.length() > far * 0.85 else _spot.normalized() * far * 0.85
+	var jolt := Vector3(randf_range(-1, 1), randf_range(-0.6, 0.6), randf_range(-1, 1)) * _shake * 0.5
+	cam.position = Vector3(p.x + _spot.x, 3.8 * float(cfg.recul) + _lift * 0.8, p.y + _spot.y) + jolt
+	var see := p - back * 5.5
+	cam.look_at(Vector3(see.x, 1.15 + _lift * 0.8, see.y))
+	cam.fov = lerpf(cam.fov, 68.0 if car.boost > 0.0 else 58.0, 1.0 - exp(-6.0 * dt))
 
 # ---------------------------------------------------------------- interface
 
@@ -863,6 +911,7 @@ func _button(t: String, c: Color, cb: Callable) -> Button:
 func _ui() -> void:
 	var ui := CanvasLayer.new()
 	add_child(ui)
+	ui.add_child(weapons.hud)
 	ui.add_child(surprises.splat)
 	pads = Pads.new()
 	pads.car = car
@@ -930,7 +979,7 @@ func _ui() -> void:
 	_gain = gh.get_child(1)
 	_gain.add_theme_font_size_override("font_size", 27)
 	_again = _button("Rejouer", Color("f57c1f"), func():
-		if net.active: net.start(cfg.vitesse, cfg.carte, cfg.surprises)
+		if net.active: net.start(cfg.vitesse, cfg.carte, cfg.surprises, cfg.armes)
 		elif cup.on: open_cup()
 		else: start_race(false))
 	rv.add_child(_again)
@@ -964,7 +1013,7 @@ func _ui() -> void:
 			_lobby_note.text = "Impossible de créer la partie"
 			net.search(true))
 	lv.add_child(_lobby_create)
-	_lobby_start = _button("Lancer la course", Color("2f9e5b"), func(): net.start(cfg.vitesse, cfg.carte, cfg.surprises))
+	_lobby_start = _button("Lancer la course", Color("2f9e5b"), func(): net.start(cfg.vitesse, cfg.carte, cfg.surprises, cfg.armes))
 	lv.add_child(_lobby_start)
 	_lobby_map = _button("", Color("2f7fb8"), func():
 		next_map()
@@ -1023,12 +1072,13 @@ func _ui() -> void:
 	_panel_title = _label(46, left)
 	var help := _label(22, left)
 	help.add_theme_constant_override("outline_size", 0)
-	help.text = "Pouce gauche : pousse à gauche ou à droite.\nPouce droit : tiens DRIFT en tournant,\npuis lâche pour déclencher le turbo.\nSurprise : touche le rond au-dessus de DRIFT."
+	help.text = "Pouce gauche : pousse à gauche ou à droite.\nPouce droit : tiens DRIFT en tournant,\npuis lâche pour déclencher le turbo.\nBouton rouge : tire sur la voiture visée.\nSurprise : touche le rond au-dessus de DRIFT."
 	if Ordi.here():
-		help.text = "Flèches gauche et droite : tourner.\nEspace : tiens en tournant pour drifter,\npuis lâche pour déclencher le turbo.\nFlèche haut : lancer ta surprise."
+		help.text = "Flèches gauche et droite : tourner.\nEspace : tiens en tournant pour drifter,\npuis lâche pour déclencher le turbo.\nF ou Ctrl : tirer.  Flèche haut : ta surprise."
 	_slider(left, "commandes_y", "Position volant", 0.4, 0.8, 0.01)
 	_slider(left, "course_pouce", "Course du pouce", 50, 180, 5)
 	_check(left, "surprises", "Boîtes surprises")
+	_check(left, "armes", "Armes")
 	_resume = _button("Reprendre", Color("2f9e5b"), func(): _set_state(RACE if count <= 0.0 else COUNT))
 	left.add_child(_resume)
 	_restart = _button("Recommencer", Color("f57c1f"), func(): start_race(solo, cup.on))
@@ -1048,8 +1098,8 @@ func _ui() -> void:
 	_slider(right, "vitesse", "Vitesse", 12, 26, 0.5)
 	_slider(right, "direction", "Direction", 1.2, 3.0, 0.1)
 	_slider(right, "glisse", "Glisse", 0.5, 2.0, 0.1)
-	_slider(right, "zoom", "Recul caméra", 0.6, 1.6, 0.1)
-	_check(right, "suivre", "Caméra derrière la voiture")
+	_slider(right, "recul", "Recul caméra", 0.7, 1.5, 0.1)
+	_check(right, "derriere", "Caméra derrière la voiture")
 	_check(right, "boutons", "Deux flèches au lieu du volant")
 	var both := HBoxContainer.new()
 	both.add_theme_constant_override("separation", 10)

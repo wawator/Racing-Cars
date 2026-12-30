@@ -11,11 +11,13 @@ var car: Car
 var item := ""               # surprise en réserve
 var has_items := false
 
+var armed := false            # canon ou bazooka en service
 signal used
 signal honked
 var _touch := not Ordi.here()   # sur ordinateur, le volant n'apparaît qu'au premier toucher
 var _left := -1
 var _right := -1
+var _fire := -1
 var _now := Vector2.ZERO
 var _origin := 0.0          # x du pouce quand le volant est droit
 var _steer := 0.0
@@ -33,8 +35,11 @@ func wheel_center() -> Vector2:
 func item_center() -> Vector2:
 	return Vector2(size.x - 165, minf(size.y * height + 20, size.y - 130) - 205)
 
+func fire_center() -> Vector2:
+	return Vector2(size.x - 165, minf(size.y * height + 20, size.y - 130)) + Vector2(-196, 22)
+
 func horn_center() -> Vector2:
-	return item_center() + Vector2(-150, -10)
+	return item_center() + Vector2(-190, 6)
 
 func _unhandled_key_input(e: InputEvent) -> void:
 	if active and e.is_pressed() and not e.is_echo() and e.is_action("ui_up"):
@@ -43,6 +48,7 @@ func _unhandled_key_input(e: InputEvent) -> void:
 func release_all() -> void:
 	_left = -1
 	_right = -1
+	_fire = -1
 	_steer = 0.0
 
 ## _unhandled_input : les boutons de l'interface passent avant les pouces.
@@ -53,6 +59,8 @@ func _unhandled_input(e: InputEvent) -> void:
 		_touch = true
 		if e.pressed and has_items and e.position.distance_to(item_center()) < 92.0:
 			used.emit()
+		elif e.pressed and armed and _fire == -1 and e.position.distance_to(fire_center()) < 92.0:
+			_fire = e.index
 		elif e.pressed and e.position.distance_to(horn_center()) < 56.0:
 			honked.emit()
 		elif e.pressed:
@@ -68,6 +76,8 @@ func _unhandled_input(e: InputEvent) -> void:
 				_left = -1
 			if e.index == _right:
 				_right = -1
+			if e.index == _fire:
+				_fire = -1
 	elif e is InputEventScreenDrag and e.index == _left:
 		_now = e.position
 		_push()
@@ -92,6 +102,10 @@ func steer() -> float:
 
 func drift() -> bool:
 	return _right != -1 or Input.is_action_pressed("ui_accept")
+
+## Tir : le doigt peut rester posé.
+func fire() -> bool:
+	return _fire != -1 or Input.is_physical_key_pressed(KEY_F) or Input.is_physical_key_pressed(KEY_CTRL)
 
 func _process(dt: float) -> void:
 	# pouce levé : le volant revient tout seul au centre
@@ -125,6 +139,23 @@ func _draw() -> void:
 		draw_circle(o, 44, w)
 		draw_arc(o, 44, 0, TAU, 40, Color(1, 1, 1, 0.3), 3, true)
 		draw_texture_rect(Deco.icon("klaxon"), Rect2(o - Vector2.ONE * 33, Vector2.ONE * 66), false, Color(1, 1, 1, 0.85))
+	if armed:
+		var g: Dictionary = Weapons.GUNS[car.look.gun]
+		var b := fire_center()
+		var ready := car.shells > 0 and car.ko <= 0.0
+		draw_circle(b, 78, Color(1.0, 0.36, 0.2, 0.62 if _fire != -1 else 0.4) if ready else Color(0.2, 0.2, 0.24, 0.35))
+		draw_arc(b, 78, 0, TAU, 56, Color(1, 1, 1, 0.45), 3, true)
+		draw_texture_rect(Deco.icon(g.icon), Rect2(b - Vector2.ONE * 54, Vector2.ONE * 108), false, Color(1, 1, 1, 1.0 if ready else 0.4))
+		if not _touch:
+			draw_string(f, b + Vector2(-80, 104), "F", HORIZONTAL_ALIGNMENT_CENTER, 160, 22, Color(1, 1, 1, 0.85))
+		# munitions autour du bouton, la suivante se remplit
+		var part: float = TAU / g.shells
+		for i in g.shells:
+			var from: float = -PI / 2 + part * i + 0.07
+			var full := 1.0 if i < car.shells else car.load if i == car.shells else 0.0
+			draw_arc(b, 91, from, from + part - 0.14, 16, Color(0, 0, 0, 0.35), 10, true)
+			if full > 0.02:
+				draw_arc(b, 91, from, from + (part - 0.14) * full, 16, Color("ffc42e") if full == 1.0 else Color(1, 1, 1, 0.6), 7, true)
 	if has_items:
 		var p := item_center()
 		draw_circle(p, 70, Color(1, 1, 1, 0.34) if item != "" else Color(1, 1, 1, 0.08))

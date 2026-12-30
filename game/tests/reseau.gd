@@ -19,6 +19,7 @@ class Bot extends Pads:
 	var ai: Ai
 	func steer() -> float: return ai.steer
 	func drift() -> bool: return ai.drift
+	func fire() -> bool: return true
 
 func _initialize() -> void:
 	for a in OS.get_cmdline_user_args():
@@ -64,7 +65,7 @@ func _tick() -> void:
 	t += 1.0 / Engine.physics_ticks_per_second
 	if host and main.state == 5 and main.net.players.size() >= want and t > 2.0:
 		shot("salon")
-		main.net.start(main.cfg.vitesse, main.cfg.carte, main.cfg.surprises)
+		main.net.start(main.cfg.vitesse, main.cfg.carte, main.cfg.surprises, main.cfg.armes)
 	if main.state == 2 or main.state == 4:
 		if main.state == 2: main.ais[0].think(main.race_time, main.field)
 		if main.state == 2 and main.car.item != "": main.surprises.use(main.car)
@@ -82,7 +83,7 @@ func _tick() -> void:
 	for c in main.field: all = all and c.finish_time >= 0.0
 	if all and not done:
 		done = true
-		await create_timer(1.5).timeout
+		await create_timer(2.5).timeout
 		if main.state != 8 or main.podium._list != main.standings(): print(id, " ECHEC : podium, état ", main.state)
 		print(id, " pièces %d, bonus %d" % [main._won, main._bonus])
 		if not host and not heard.has("klaxon"): print(id, " ECHEC : klaxon")
@@ -92,7 +93,7 @@ func _tick() -> void:
 		print(id, " CLASSEMENT", s)
 		print(id, " écart visuel max %.2f, robots %d" % [maxerr, main.net.roster.filter(func(e): return e.robot).size()])
 		print(id, " carte %s, messages de surprises reçus : %s" % [main.track.map, heard])
-		if main.track.map != "chambre" or not heard.has("boite"): print(id, " ECHEC : carte ou surprises")
+		if main.track.map != "chambre" or not heard.has("boite") or not heard.has("tir"): print(id, " ECHEC : carte ou surprises")
 		await create_timer(1.0).timeout
 		quit(0)
 	if t > 165.0:

@@ -17,6 +17,13 @@ var spins := 0
 var used := 0
 var blind := 0
 var ok := true
+var guns := true
+var kos := [0, 0, 0, 0]
+var was := [0.0, 0.0, 0.0, 0.0]
+var fired := 0
+var wrecks := 0
+var near := INF
+var far := 0.0
 var t := 0.0
 var frame := 0
 var bumps := 0
@@ -34,6 +41,7 @@ class Bot extends Pads:
 	var ai: Ai
 	func steer() -> float: return ai.steer
 	func drift() -> bool: return ai.drift
+	func fire() -> bool: return get_meta("vise").call()
 
 func _initialize() -> void:
 	for a in OS.get_cmdline_user_args():
@@ -41,6 +49,7 @@ func _initialize() -> void:
 		if a.begins_with("--niveau="): level = int(a.substr(9))
 		if a == "--solo": solo = true
 		if a == "--sans": items = false
+		if a == "--paix": guns = false
 		if a.begins_with("--carte="): card = a.substr(8)
 		if a.begins_with("--championnat="):
 			league = int(a.substr(14))
@@ -77,6 +86,7 @@ func _go() -> void:
 	main.cfg.niveau = level
 	main.cfg.carte = card
 	main.cfg.surprises = items
+	main.cfg.armes = guns
 	main.chosen = ride
 	main._apply_cfg()
 	main.best = 0.0
@@ -85,6 +95,7 @@ func _go() -> void:
 		shot("menu")
 	var bot := Bot.new()
 	bot.car = main.car
+	bot.set_meta("vise", func(): return main.weapons.lock != null and main.weapons.lock.pos.distance_to(main.car.pos) < 24.0)
 	bot.ai = main.ais[0]
 	bot.reach = 100.0
 	bot.height = main.pads.height
@@ -103,6 +114,7 @@ func _go() -> void:
 	main.start_race(solo, league >= 0)
 	if main.track.map != card: fail("mauvaise carte")
 	if main.surprises.on == solo and items: fail("surprises au mauvais moment")
+	if main.weapons.on != (guns and not solo): fail("armes au mauvais moment")
 	physics_frame.connect(_tick)
 
 func _tick() -> void:
@@ -119,7 +131,17 @@ func _tick() -> void:
 			if main.car.item_age > 1.0:
 				main.pads.used.emit() if main.pads.used.get_connections().size() else main.surprises.use(main.car)
 				if main.car.item == "": used += 1
-				if main.car.item != "" and main.car.spin <= 0.0: fail("surprise non utilisée")
+				if main.car.item != "" and main.car.spin <= 0.0 and main.car.ko <= 0.0: fail("surprise non utilisée")
+		wrecks = main.weapons.wrecks
+		for i in main.cars.size():
+			var c: Car = main.cars[i]
+			if c.ko > was[i]: kos[i] += 1
+			was[i] = c.ko
+			if c.life < 0.0 or c.life > 1.0 or c.shells < 0: fail("blindage ou munitions hors limites")
+		if main.race_time > 1.0 and main.car.ko <= 0.0:
+			var d: float = main.cam.position.distance_to(main.car.position)
+			near = minf(near, d)
+			far = maxf(far, d)
 		if main.surprises.splat.visible: blind += 1
 		for c in main.cars:
 			if not is_finite(c.pos.x) or c.alt > 6.0: fail("voiture envolée"); _end(); return
@@ -179,6 +201,9 @@ func _end() -> void:
 		if overlap > 0.8: fail("voitures l'une dans l'autre")
 	if main.state == 8: _party()
 	print("   carte %s : sauts %d, glissades sur banane %d, surprises du joueur %d, ketchup %.1f s" % [card, jumps, spins, used, blind / 120.0])
+	print("   armes : tirs %d, tonneaux par voiture %s, détruites par le joueur %d ; caméra de %.1f à %.1f" % [main.weapons._serial, kos, wrecks, near, far])
+	if guns and not solo and main.weapons._serial < 10: fail("presque personne ne tire")
+	if near < 5.0 or far > 16.0: fail("caméra trop près ou trop loin")
 	if low > 0.88: fail("voiture trop près du bord bas")
 	print("RESULTAT : " + ("OK" if ok else "ECHEC"))
 	quit(0 if ok else 1)
